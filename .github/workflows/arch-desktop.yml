@@ -1,0 +1,45 @@
+name: Arch Wayland candidate
+
+on:
+  workflow_dispatch:
+    inputs:
+      inference:
+        description: Download the model and translate offline after restarting
+        type: boolean
+        default: false
+  push:
+    branches: [codex/unified-inference-evaluation]
+    paths: ['.github/workflows/arch-desktop.yml', 'tests/arch-desktop/**']
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  wayland:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Verify the original RC4 Arch package against the draft checksum
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd "$RUNNER_TEMP"
+          gh run download 50749757077 --repo "$GITHUB_REPOSITORY" -n installers-ubuntu-24.04 -D rc4
+          cd rc4
+          echo 'a29e776253e9488e4bb7e2a1841b1f7f8cf8b8451dcf54222b54d34fead83fca  Tranzl-0.3.0-rc.4-linux-x64.pkg.tar.xz' | sha256sum --check
+      - name: Prepare disposable Arch x64 machine
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends acl genisoimage ovmf qemu-system-x86 qemu-utils
+          sudo setfacl -m "u:$(id -un):rw" /dev/kvm
+          cd "$RUNNER_TEMP"
+          curl -fsSL --retry 3 -o arch.qcow2 https://geo.mirror.pkgbuild.com/images/v20261201.633489/Arch-Linux-x86_64-cloudimg-20261201.633489.qcow2
+          echo '5f4797b16fa8a3eb8a0fcb1bb14ba779e5f229122a23c605715ad43a4d57f361  arch.qcow2' | sha256sum --check
+      - name: Install with pacman, launch on Wayland and restart offline
+        env:
+          INFERENCE: ${{ inputs.inference || contains(github.event.head_commit.message, '[installed-model]') }}
+        run: bash tests/arch-desktop/boot.sh
