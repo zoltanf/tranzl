@@ -16,7 +16,8 @@ Commit [a8cfc46](https://github.com/zoltanf/tranzl/commit/a8cfc46cd7653b165aa7f6
 
 | Environment | Evidence | Still open |
 | --- | --- | --- |
-| [Arch x64 container](https://github.com/zoltanf/tranzl/actions/runs/50748557639/job/156599913566) | Clean pacman install, non-root executable access, shared libraries, icon, desktop entry, command link, removal, replacement of RC3, and stable version ordering passed. Pacman reported a downgrade for the old draft as expected. | Graphical launch on Omarchy, keyring, inference and Arch ARM64 |
+| [Arch x64 container](https://github.com/zoltanf/tranzl/actions/runs/50748557639/job/156599913566) | Clean pacman install, non-root executable access, shared libraries, icon, desktop entry, command link, removal, replacement of RC3, and stable version ordering passed. Pacman reported a downgrade for the old draft as expected. | Graphical upgrade and Arch ARM64 |
+| [Arch x64 VM with Sway 1.12](https://github.com/zoltanf/tranzl/actions/runs/50809904449/job/156805058109) | The RC4 package and mounted AppImage both opened focused native Wayland windows with app ID `tranzl`. The installed package read a PNG from the clipboard, restored encrypted data and translated offline. The AppImage released its FUSE mount after closing. | Omarchy with Hyprland, automatic keyring selection, real keyring locking, physical GPU and interactive paste |
 | [Ubuntu 24.04 x64](https://github.com/zoltanf/tranzl/actions/runs/50748557639/job/156599913604) and [ARM64](https://github.com/zoltanf/tranzl/actions/runs/50748557639/job/156599913753) | Fresh install, desktop entry and icon, AppArmor file and syntax, sandbox helper mode, Xvfb launch, purge, upgrade, GNOME Keyring and real CPU translation passed. The workflow checks the loaded profile when the kernel reports AppArmor enabled. | Interactive desktop, Ubuntu 26.04, actual keyring locking, mounted AppImage |
 | [Windows Server 2025 x64](https://github.com/zoltanf/tranzl/actions/runs/50748557639/job/156599913170) | Per-user NSIS install of RC3 in a path with spaces, Start menu shortcut, upgrade to RC4, Windows-protected data, real CPU translation, and uninstall passed. | Windows 11 standard user, clean RC4 install and interactive installer |
 
@@ -27,6 +28,14 @@ The Windows and Ubuntu jobs downloaded the pinned model through RC3 and used it 
 The [installed workflow](../.github/workflows/installed.yml) runs on disposable GitHub-hosted machines. It uses read-only access to the original RC3 build and checks each baseline installer against its [draft digest](../tests/installed/SHA256SUMS.txt). The baseline is pinned to run `50745325890`. Once those artifacts expire, replace the baseline run and expected digests together or restore the checksum-verified baseline in a dedicated test environment. Never silently substitute a new build for that baseline.
 
 Use the workflow's inference option or include `[installed-model]` in a triggering commit message to download the model through the baseline app and exercise a real translation after the upgrade. This uses about 4.6 GB of model downloads per Windows or Ubuntu job. The Arch job uses pacman inside an isolated container. It checks package metadata, file access, dependencies, desktop entries, icons and uninstall behavior. It has no graphical session.
+
+### Arch x64 Wayland
+
+The [Arch desktop workflow](../.github/workflows/arch-desktop.yml) uses the x64 Arch package and AppImage from [RC4 build 50749757077](https://github.com/zoltanf/tranzl/actions/runs/50749757077). It checks both against the draft checksums. When the artifacts expire, update the run ID, filenames, expected package version and digests together. The Arch cloud image URL and digest are also pinned.
+
+The workflow boots a disposable 12 GiB Arch VM with KVM and passes the files on a read-only CD. A regular user runs Sway with a virtual output, software rendering and Xwayland disabled. The desktop entry launches without any Electron arguments. A separate launch reads the 512 × 512 test PNG through the app’s clipboard API. The persistence tests explicitly select GNOME Keyring and force the basic backend for the write-refusal check.
+
+The second session runs in a network namespace with only loopback. Enable `inference` or include `[installed-model]` in a triggering commit to download the model during the first session and translate in the second. The [RC4 run](https://github.com/zoltanf/tranzl/actions/runs/50809904449) passed with inference enabled. After the write-refusal check, the app recovered the draft, history and dark theme and translated “Good morning” to “Guten Morgen” on CPU. The last session launches the AppImage after pacman removal and checks the live FUSE mount. The AppImage check covers launch, window identity and cleanup only.
 
 ## Remaining desktop checks
 
