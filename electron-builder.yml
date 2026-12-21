@@ -19,10 +19,8 @@ linux:
       Comment: Private, on-device translation, text editing and chat
       Categories: Office;Utility;
       StartupWMClass: Tranzl
-  extraResources:
-    - from: build/linux/apparmor-tranzl
-      to: apparmor-tranzl
 deb:
+  appArmorProfile: build/linux/apparmor-tranzl
   afterInstall: build/linux/after-install.sh
   afterRemove: build/linux/after-remove.sh
   depends:
@@ -37,6 +35,7 @@ deb:
     - libsecret-1-0
     - libasound2 | libasound2t64
 pacman:
+  appArmorProfile: build/linux/apparmor-tranzl
   depends:
     - gtk3
     - libnotify
@@ -48,6 +47,8 @@ pacman:
     - libsecret
     - alsa-lib
 appImage:
+  # Override the default desktop entry that passes --no-sandbox.
+  executableArgs: []
   license: LICENSE
 win:
   icon: build/icon.png

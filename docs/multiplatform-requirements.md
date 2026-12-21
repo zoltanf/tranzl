@@ -1,6 +1,6 @@
 # Unified inference and multiplatform requirements
 
-Updated: 2026-09-30. Status: Stages A–D passed (A–C on macOS ARM64; D as CPU validation in CI on Windows x64, Ubuntu 22.04/24.04 x64 and Ubuntu 24.04 ARM64). Ubuntu 22.04 ARM64 is external-backends-only. Stage E onward remains pending; nothing beyond macOS is released. See [agent handoff](agent-handoff.md) for the continuation checkpoint.
+Stages A–D passed on the documented targets. Stage E recovery is implemented, with real low-memory and additional GPU hardware checks outstanding. Stage F is in progress with 0.3.0-rc.3. The public release remains 0.2.3 for Apple Silicon. See the [handoff](agent-handoff.md) and [runtime evidence](runtime-evaluation.md).
 
 ## Objective and precedence
 

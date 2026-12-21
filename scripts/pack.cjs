@@ -18,6 +18,8 @@ const SIGNERS = {
 async function pack({ name = 'Tranzl', appBundleId = 'com.tranzl.app', out = path.join(root, 'dist'), afterCopy = [] } = {}) {
   const icon = ICONS[process.platform];
   const paths = await packager({ dir: root, out, name, appBundleId, platform: process.platform, arch: process.arch,
+    // --prepackaged leaves this name untouched. Match the Linux desktop entry and AppArmor path.
+    executableName: process.platform === 'linux' && name === 'Tranzl' ? 'tranzl' : name,
     asar: false, overwrite: true, ignore: IGNORE, afterCopy, ...(icon && { icon: path.join(root, icon) }) });
   const sign = SIGNERS[process.platform];
   for (const dir of paths) sign ? sign(dir, name) : console.warn(`No signing adapter for ${process.platform}; ${dir} is unsigned.`);

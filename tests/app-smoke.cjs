@@ -98,11 +98,11 @@ test('the real app serves IPC to its page, cannot navigate away and quits cleanl
     page.close();
     if (process.platform === 'win32') execFile('taskkill', ['/PID', String(child.pid)]); // a close request, not /F
     else child.kill('SIGTERM');
-    const result = await Promise.race([exited, sleep(30000).then(() => 'timeout')]);
+    const result = await within(30000, 'clean exit', exited);
     assert.deepEqual(result, { code: 0, signal: null }, `expected a clean exit\n${stderr.slice(-2000)}`);
     // A process the app left behind can hold its stderr pipe open and keep this test alive
     // forever. Name any such process, then release the pipe.
-    if (await Promise.race([stderrClosed.then(() => false), sleep(3000).then(() => true)])) {
+    if (await within(3000, 'stderr close', stderrClosed).then(() => false, () => true)) {
       let survivors = '(unavailable)';
       if (process.platform !== 'win32') try { survivors = execFileSync('ps', ['-eo', 'pid,ppid,etime,args'], { encoding: 'utf8' }).split('\n').filter(line => /electron|tranzl|dbus|crashpad|llama/i.test(line)).join('\n'); } catch {}
       console.warn(`stderr pipe still open 3 s after the app exited; possible leftover processes:\n${survivors}`);

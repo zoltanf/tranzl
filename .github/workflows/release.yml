@@ -10,7 +10,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   build:
@@ -61,7 +61,7 @@ jobs:
 
       - name: Smoke test the packaged app
         run: |
-          exe=$(node -p "const p = require('path'), dir = p.resolve('dist', 'Tranzl-' + process.platform + '-' + process.arch); ({ darwin: p.join(dir, 'Tranzl.app/Contents/MacOS/Tranzl'), win32: p.join(dir, 'Tranzl.exe'), linux: p.join(dir, 'Tranzl') })[process.platform]")
+          exe=$(node -p "const p = require('path'), dir = p.resolve('dist', 'Tranzl-' + process.platform + '-' + process.arch); ({ darwin: p.join(dir, 'Tranzl.app/Contents/MacOS/Tranzl'), win32: p.join(dir, 'Tranzl.exe'), linux: p.join(dir, 'tranzl') })[process.platform]")
           TRANZL_EXECUTABLE="$exe" $XVFB node --test tests/app-smoke.cjs
 
       - name: Build installers (Windows, Linux)
@@ -75,6 +75,11 @@ jobs:
           version=$(node -p "require('./package.json').version")
           ditto -c -k --keepParent dist/Tranzl-darwin-arm64/Tranzl.app "dist/installers/Tranzl-$version-arm64.zip"
 
+      - name: Verify final archives and smoke-test extracted Linux packages
+        env:
+          TRANZL_SMOKE_INSTALLERS: '1'
+        run: $XVFB npm run verify:installers
+
       - name: Checksums and inventory
         run: |
           cd dist/installers
@@ -82,7 +87,7 @@ jobs:
           ls -la
           node -e "
             const fs = require('fs'), crypto = require('crypto');
-            for (const f of fs.readdirSync('.').filter(n => /\.(zip|exe|deb|AppImage|pkg\.tar\.(zst|xz))$/.test(n)))
+            for (const f of fs.readdirSync('.').filter(n => /\.(zip|exe|deb|AppImage|pkg\.tar\.(zst|xz|gz))$/.test(n)))
               fs.appendFileSync('SHA256SUMS-' + process.platform + '-' + process.arch + '.txt', crypto.createHash('sha256').update(fs.readFileSync(f)).digest('hex') + '  ' + f + '\n');
           "
           cat SHA256SUMS-*.txt
@@ -97,10 +102,13 @@ jobs:
             dist/installers/*.AppImage
             dist/installers/*.pkg.tar.zst
             dist/installers/*.pkg.tar.xz
+            dist/installers/*.pkg.tar.gz
             dist/installers/SHA256SUMS-*.txt
           if-no-files-found: error
 
   draft-release:
+    permissions:
+      contents: write
     needs: build
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-24.04
@@ -117,6 +125,8 @@ jobs:
           ls -la artifacts
           cat artifacts/SHA256SUMS-*.txt > artifacts/SHA256SUMS.txt
           tag="${GITHUB_REF_NAME}"
+          test "$tag" = "v$(node -p "require('./package.json').version")"
+          (cd artifacts && sha256sum --check SHA256SUMS.txt)
           notes="Tranzl ${tag#v} — release candidate for testing.
 
           Builds: macOS Apple Silicon (ad-hoc signed ZIP), Windows x64 (installer and ZIP, **unsigned**), Linux x64 and ARM64 (.deb for Ubuntu 24.04/26.04, AppImage), Arch/Omarchy x64 and ARM64 (.pkg.tar.* for pacman -U). Windows and Linux builds are not code-signed; expect SmartScreen/Gatekeeper-style warnings. Embedded inference on Linux ARM64 needs glibc 2.38+ (Ubuntu 24.04+); CPU-class machines need 12 GB (reduced context) or 16 GB. See README for details and SHA256SUMS.txt for checksums."

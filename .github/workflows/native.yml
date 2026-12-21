@@ -114,7 +114,7 @@ jobs:
         timeout-minutes: 10
         # The real executable: IPC from its page, navigation lock, embedded availability, clean quit.
         run: |
-          exe=$(node -p "const p = require('path'), dir = p.resolve('dist', 'Tranzl-' + process.platform + '-' + process.arch); ({ darwin: p.join(dir, 'Tranzl.app/Contents/MacOS/Tranzl'), win32: p.join(dir, 'Tranzl.exe'), linux: p.join(dir, 'Tranzl') })[process.platform]")
+          exe=$(node -p "const p = require('path'), dir = p.resolve('dist', 'Tranzl-' + process.platform + '-' + process.arch); ({ darwin: p.join(dir, 'Tranzl.app/Contents/MacOS/Tranzl'), win32: p.join(dir, 'Tranzl.exe'), linux: p.join(dir, 'tranzl') })[process.platform]")
           echo "TRANZL_EXECUTABLE=$exe" >> "$GITHUB_ENV"
           TRANZL_EXECUTABLE="$exe" $XVFB node --test tests/app-smoke.cjs
 

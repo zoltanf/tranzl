@@ -1,14 +1,14 @@
 # Tranzl
 
-A private, on-device translator and text editor for Apple Silicon Macs, powered by a local LLM. Nothing you type ever leaves your machine.
+Tranzl translates, edits and chats using a local language model. The latest public release, [0.2.3](https://github.com/zoltanf/tranzl/releases/tag/v0.2.3), runs on Apple Silicon Macs. Windows x64 and Linux x64/ARM64 builds are in release testing for 0.3.0. This README describes the development version.
 
 - **Translate** between 20+ languages, auto-detecting the source — results stream in live as you type or paste
 - **Edit while translating** (or without translating): proofread & correct, make professional, make casual, simplify — or write your own custom prompt (with history)
 - **Chat** with saved conversations in a right-hand session list, streaming Markdown answers, thinking controls, and image, document, spreadsheet, and audio attachments. Search or delete individual sessions, or clear all chats.
-- **Three interchangeable backends**: an embedded Gemma 4 E4B model (downloaded once, runs inside the app with Metal acceleration), [LM Studio](https://lmstudio.ai), or [Ollama](https://ollama.com)
+- **Three interchangeable backends**: an embedded Gemma 4 E4B model (downloaded once, uses Metal on Apple Silicon and CPU on Windows and Linux), [LM Studio](https://lmstudio.ai), or [Ollama](https://ollama.com)
 - Thinking-trace viewer, token/speed stats, hard-line-break repair for PDF/email pastes, searchable encrypted input history, light/dark themes
 
-## Install (Homebrew)
+## Install on macOS (Homebrew)
 
 ```bash
 brew install --cask zoltanf/tranzl/tranzl
@@ -20,18 +20,20 @@ On first launch, choose a backend. "Embedded model" downloads Gemma 4 E4B (~4.6 
 
 Requirements: Apple Silicon Mac, ~8 GB free RAM for the embedded model.
 
-### Windows and Linux (release candidates)
+## Windows and Linux release candidates
 
-Builds for other platforms are attached to GitHub pre-releases for testing. They are **not code-signed**: Windows shows a SmartScreen warning ("More info" → "Run anyway"), and Linux desktops may ask to trust the application once.
+The following packages are for testing. GitHub drafts are visible only to maintainers with access. Skip RC2 on Linux because the launchers point to the wrong executable. Windows and Linux builds are unsigned, so Windows may display a SmartScreen warning. Verify each download against the matching `SHA256SUMS.txt`.
 
-| Platform | Artifact | Install |
+| Target | Artifact suffix (x64 / ARM64) | Install |
 | --- | --- | --- |
-| Windows 11 x64 | `Tranzl-<version>-win-x64.exe` (per-user installer) or `…-win-x64.zip` | Run the installer, or unzip and start `Tranzl.exe` |
-| Ubuntu 24.04 / 26.04 x64 and ARM64 | `Tranzl-<version>-linux-<arch>.deb` | `sudo apt install ./Tranzl-<version>-linux-<arch>.deb` (installs the AppArmor profile Chromium's sandbox needs on 24.04+) |
-| Other Linux x64 / ARM64 | `Tranzl-<version>-linux-<arch>.AppImage` | `chmod +x` and run (needs FUSE 2; on Ubuntu 24.04+ prefer the .deb, or the sandbox needs an AppArmor profile) |
-| Arch Linux / Omarchy x64 (ARM64 too) | `Tranzl-<version>-linux-<arch>.pkg.tar.*` | `sudo pacman -U Tranzl-<version>-linux-x86_64.pkg.tar.*` |
+| Windows 11 x64 | `win-x64.exe` or `win-x64.zip` | Run the per-user installer or unzip and start `Tranzl.exe` |
+| Ubuntu 24.04 / 26.04 | `linux-amd64.deb` / `linux-arm64.deb` | `sudo apt install ./Tranzl-<version>-linux-<arch>.deb` |
+| Arch Linux / Omarchy | `linux-x64.pkg.tar.*` / `linux-aarch64.pkg.tar.*` | `sudo pacman -U ./Tranzl-<version>-linux-<arch>.pkg.tar.*` |
+| Linux AppImage | `linux-x86_64.AppImage` / `linux-arm64.AppImage` | Mark executable and run. Requires FUSE 2 and a system that allows Chromium to create its sandbox. |
 
-Embedded inference on these targets runs on the CPU (GPU builds are not shipped yet): it needs a 12 GB-class machine (reduced 4,096-token context) or 16 GB for the full context, and on Linux ARM64 glibc 2.38+ (Ubuntu 24.04 or newer; Ubuntu 22.04 ARM64 can use LM Studio or Ollama). Verify downloads against `SHA256SUMS.txt` on the release.
+On Ubuntu 24.04 and newer, use the Debian package. It installs an AppArmor profile for `/opt/Tranzl/tranzl`. If your system restricts unprivileged user namespaces, the AppImage may fail to start. Keep the sandbox enabled.
+
+Embedded inference on these targets runs on the CPU (GPU builds are not shipped yet): it needs a 12 GB-class machine (reduced 4,096-token context) or 16 GB for the full context, and on Linux ARM64 glibc 2.38+ (Ubuntu 24.04 or newer; Ubuntu 22.04 ARM64 can use LM Studio or Ollama).
 
 ## Run from source
 
@@ -58,14 +60,13 @@ Build installers for the current OS from the packaged app (Windows: NSIS install
 npm run pack && npm run installers
 ```
 
-Pushing a tag `v*` runs `.github/workflows/release.yml`, which builds every target, smoke-tests each packaged app, and attaches the artifacts plus `SHA256SUMS.txt` to a **draft** pre-release for manual review and publishing.
+Run `npm run verify:installers` to extract and inspect the native archives without installing them. Windows needs 7-Zip on PATH. Linux needs `dpkg-deb` and `bsdtar`. Set `TRANZL_SMOKE_INSTALLERS=1` on Linux with a display to also launch each extracted app with a temporary profile.
 
-Release a new version on macOS (maintainers — builds, zips, publishes a GitHub release, and updates the Homebrew tap):
+### Release workflow
 
-```bash
-npm version patch --no-git-tag-version && git commit -am "Bump version"
-scripts/release.sh
-```
+A tag matching `v<package.json version>` triggers native builds in `.github/workflows/release.yml`. Checks cover the packaged app, the final archives, and launches from the extracted Linux packages. The workflow attaches all nine artifacts and `SHA256SUMS.txt` to a **draft**. Clean-machine installation, upgrades and desktop integration still require separate testing.
+
+Keep release candidates as drafts. For a stable release, prepare `docs/releases/<version>.md`, merge the reviewed changes, and tag that commit. Review all artifacts before publication and the Homebrew update. Never run `scripts/release.sh` on a release candidate.
 
 ## How it works
 
@@ -108,7 +109,7 @@ Real-model checks use an isolated temporary profile and explicitly selected asse
 npm run evaluate:runtime -- --backend=embedded --model=/absolute/path/model.gguf --binary=/absolute/path/llama-server --projector=/absolute/path/projector.gguf --media --extended --offline --output=/absolute/path/report.json
 ```
 
-Add `--audio="$PWD/tests/fixtures/speech.wav"` for transcription: a public-domain [LJ Speech](https://keithito.com/LJ-Speech-Dataset/) clip. The expected words and checksum come from `tests/fixtures/speech.json`; another clip can be used with its own sidecar. Use `--download-runtime` instead of `--offline` to test fresh runtime acquisition. `npm run pack:evaluation` builds a separate evaluation app; it does not install or publish Tranzl. See [runtime evidence](docs/runtime-evaluation.md) and the [multiplatform implementation plan](docs/multiplatform-plan.md). Windows x64 and Linux x64/ARM64 builds are validated in CI on this branch (native builds, UI tests, packaged-app smoke tests and CPU inference from a package on Windows 11, Ubuntu 22.04/24.04 x64 and Ubuntu 24.04 ARM64; `.github/workflows/native.yml`) but are not released yet. Embedded inference on Linux ARM64 needs glibc 2.38 or newer (Ubuntu 24.04+); Ubuntu 22.04 ARM64 can use LM Studio or Ollama. On Windows and Linux the embedded model needs a 12 GB-class machine or better: with 12–16 GB it runs a reduced 4,096-token context (the setup screen says so before the download), from 16 GB the full 8,192; below that only LM Studio/Ollama are offered. CPU-only inference is much slower than Apple Silicon, and GPU acceleration on Windows/Linux is not validated. For evaluation, `TRANZL_EVALUATION_TOTAL_MEMORY_GIB=<n>` (or the harness flag `--total-memory-gib=<n>`) applies the policy of an n GB CPU-class machine.
+Add `--audio="$PWD/tests/fixtures/speech.wav"` for transcription: a public-domain [LJ Speech](https://keithito.com/LJ-Speech-Dataset/) clip. The expected words and checksum come from `tests/fixtures/speech.json`; another clip can be used with its own sidecar. Use `--download-runtime` instead of `--offline` to test fresh runtime acquisition. `npm run pack:evaluation` builds a separate evaluation app; it does not install or publish Tranzl. See [runtime evidence](docs/runtime-evaluation.md) and the [multiplatform implementation plan](docs/multiplatform-plan.md). Windows x64 and Linux x64/ARM64 builds are validated in CI before installer creation (native builds, UI tests, packaged-app smoke tests and CPU inference from a package on Windows Server 2025, Ubuntu 22.04/24.04 x64 and Ubuntu 24.04 ARM64; `.github/workflows/native.yml`). Embedded inference on Linux ARM64 needs glibc 2.38 or newer (Ubuntu 24.04+); Ubuntu 22.04 ARM64 can use LM Studio or Ollama. On Windows and Linux the embedded model needs a 12 GB-class machine or better: with 12–16 GB it runs a reduced 4,096-token context (the setup screen says so before the download), from 16 GB the full 8,192; below that only LM Studio/Ollama are offered. CPU-only inference is much slower than Apple Silicon, and GPU acceleration on Windows/Linux is not validated. For evaluation, `TRANZL_EVALUATION_TOTAL_MEMORY_GIB=<n>` (or the harness flag `--total-memory-gib=<n>`) applies the policy of an n GB CPU-class machine.
 
 The UI check uses a mocked model and temporary storage; it does not modify your saved chats.
 

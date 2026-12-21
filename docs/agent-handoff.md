@@ -1,6 +1,6 @@
 # Agent handoff: unified inference and multiplatform support
 
-Updated: 2026-09-30. Code checkpoint: Stage D complete at `bc8faa8` on `codex/unified-inference-evaluation` (Stage B was `b43d77b`). This handoff is committed after that checkpoint. Read this file, then the documents linked below, before changing code.
+Current checkpoint — 0.3.0-rc.3 installer fixes on `codex/unified-inference-evaluation`. See Stage F below for the current release gates. Earlier stages record historical results.
 
 ## User intent and working rules
 
@@ -30,10 +30,11 @@ The plan's “Starting point” and older dependency references describe the pre
 | `b1ea1b3` | Released 0.2.3 with clipboard-manager image support, image translation/reasoning fixes and shared sanitized Markdown output |
 | `da55759` | Stage A: isolated A/B evaluation, managed server prototype, lifecycle tests and adoption evidence |
 | `b43d77b` | Stage B: production integration, verified resumable asset acquisition, removal of old worker/dependency, packaged validation |
+| `ae1b835` | Draft 0.3.0-rc.2 with all nine artifacts. Do not distribute the broken Linux builds. |
 
 Release: https://github.com/zoltanf/tranzl/releases/tag/v0.2.3 . Homebrew tap was updated and verified. Release ZIP SHA-256: `b5b67faa31c930fe7b9bc405aea90b62057239655a4c7f29ed4bf7aac3bc52c0`.
 
-At handoff preparation, `origin/main` remained at `b1ea1b3`; the feature branch had been committed locally but had not yet been pushed. The handoff delivery includes a normal push of the feature branch and a remote-head verification. Check `git status --short --branch` and `git ls-remote` on resumption; use the feature branch, not `main`. No merge, PR, new tag or new release is part of this handoff. Package version remains 0.2.3 intentionally.
+At the RC3 review, `main` still points to `b1ea1b3` (0.2.3). No stable 0.3.0 tag or publication has been verified. Continue on the feature branch.
 
 ## Completed: Stage A — evaluation
 
@@ -85,7 +86,7 @@ Tracked evidence is under `docs/runtime-evidence/2026-09-29/`: `worker.json`, `s
 
 Limits: packaged UI checks use a mocked model; real inference runs separately through the packaged production facade. Fresh acquisition fetched the small runtime and reused the verified model/projector. Full model download failures use small deterministic fixtures, not a second 4.6 GB download. No clean-machine installer/upgrade certification, Windows/Linux native checks, new real LM Studio/Ollama checks, low-memory validation or cross-platform GPU certification has been done.
 
-## Remaining work — Stages C and D done; start with Stage E
+## Implementation history and remaining work
 
 ### C: portable foundations (done on Mac ARM64)
 
@@ -143,19 +144,15 @@ Stage C commits: `1b26314` C1 manifest, `8862232` C2 Node packaging, `1f24bb8` C
 
 **Reporting what runs the model.** llama-server's default log level does not print the loader's "offloaded N/M layers" lines, and `--verbose` (which does) also logs prompt text, so it is not used (SEC-01). Instead `embeddedAssets.listDevices()` runs the model-free `llama-server --list-devices` once per process (e.g. `MTL0: Apple M5 Pro`, `BLAS: Accelerate`), the backend publishes `devices`, and the status bar shows "GPU (Apple M5 Pro)" under Automatic when a GPU device is listed, or "CPU" when none is: llama.cpp offloads all layers to the first GPU device by default (Stage A observed 43/43). `activeCompute` from log diagnostics stays null unless lines appear. Startup GPU patterns now require a GPU component prefix on the line; the unterminated log tail is classified on close; the probe recognises dyld and STATUS_DLL_NOT_FOUND cases; a model-load failure is described without claiming the file is damaged.
 
-The resource policy was a product decision for the user: CPU-only peak memory measured 7.0 GiB (Windows, working set) to 8.8 GiB (Linux ARM64, summed RSS) with a 16 GB runner, generation 5-11 tok/s on 4 vCPUs, and the near-limit compaction case 7-14 minutes. Decide the minimum RAM, what to show below it, and whether to offer a smaller context on low-memory systems before the 4.6 GB download. Then a model-free runtime probe before the model download (covers libstdc++), bounded CPU fallback on classified GPU failures, and Metal/CUDA/Vulkan only on claimed hardware.
+### F — Installers, CI and release (in progress)
 
-Expose and test CPU selection/recovery. The server adapter has an internal `gpu: 'cpu'` option but the production facade uses automatic selection and has no validated automatic CPU fallback. Implement a bounded fresh-process retry for classified startup failures; never replay a partially streamed answer. Add actionable errors, effective-context/resource reporting and memory recovery. Validate Metal/CUDA/Vulkan only on actual claimed hardware; CPU CI cannot certify GPU operation.
+Electron Packager produces the native app. electron-builder consumes it with `--prepackaged`. The user selected unsigned Windows/Linux candidates, Debian packages for Ubuntu 24.04/26.04, AppImages and Arch packages for Omarchy. RC1 needed `libarchive-tools`. RC2 created all nine artifacts, but testing the app before installer creation missed defects in all six Linux downloads.
 
-### F: installers, CI and release (in progress)
+**RC3 changes.** Electron Packager now emits lowercase `tranzl` for Linux to match both desktop launchers and AppArmor. Debian and Arch use the builder's profile template mechanism. Debian installs `resources/apparmor-profile` and keeps the profile on upgrades. AppImage uses the project's AppRun and an empty default argument list. Both the old desktop flag and the runtime fallback disabled the sandbox.
 
-**F1 (done): installers.** Decisions (user, 2026-10-01): keep Electron Packager as the one packaging path; electron-builder 26 is used only as the installer adapter with `--prepackaged` (`scripts/installers.cjs`, `electron-builder.yml`); first Windows/Linux builds are unsigned and labelled; `.deb` before AppImage; plus an Arch `pacman` package because the user runs Omarchy; Ubuntu 24.04 and 26.04 are the Debian targets. The `.deb` installs `build/linux/apparmor-tranzl` (userns profile for `/opt/Tranzl/tranzl`, needed on Ubuntu 24.04+) and sets the SUID sandbox helper; AppImage cannot, so the README prefers the `.deb` on Ubuntu 24.04+. `build/icon.png` (512) and `build/icon-1024.png` were extracted from the committed `.icns`. The Squirrel installer's install script is denied in `allowScripts` (unused). `.github/workflows/release.yml` (tag `v*`) builds all four runners, smoke-tests each packaged app, builds installers, computes SHA256SUMS and creates a **draft pre-release**; publishing and the Homebrew tap update stay manual (`scripts/release.sh`). First tag `v0.3.0-rc.1` failed only on the Arch package (the runners lacked `bsdtar`; `libarchive-tools` added, `.pacman` renamed to `.pkg.tar.<compression>`). `v0.3.0-rc.2` (`ae1b835`) produced the draft pre-release with all artifacts: `Tranzl-0.3.0-rc.2-arm64.zip` (Mac), `-win-x64.exe`/`.zip`, `-linux-amd64.deb`/`-linux-arm64.deb`, `-linux-x86_64.AppImage`/`-linux-arm64.AppImage`, `-linux-x64.pkg.tar.xz`/`-linux-aarch64.pkg.tar.xz`, `SHA256SUMS.txt` (arch spellings follow each packager's convention). The user tests the installers from the GitHub release (Omarchy, Ubuntu 24.04/26.04, Windows) and reports back; publishing the draft is the user's step. Not done: code signing (needs certificates/accounts), clean-machine install/upgrade/uninstall evidence (user testing), Windows/Linux GPU builds.
+`npm run verify:installers` checks the final native archives. Release CI also launches the extracted Linux packages on disposable runners. The runners allow unprivileged user namespaces. That check does not exercise Ubuntu's installed AppArmor policy or a FUSE mount. The next gate is a clean install, upgrade, restart and uninstall on each supported desktop, including keyring-backed persistence, shortcuts and real inference. Windows Server CI does not establish Windows 11 support. Validate Ubuntu 26.04 and Arch separately.
 
-Decisions to take with the user before starting: installer tooling (Electron Packager plus per-OS steps, or Electron Builder for NSIS/AppImage/deb); whether unsigned Windows/Linux builds are acceptable for a first release (signing needs certificates/accounts); Linux AppArmor profile for Chromium's user-namespace sandbox on Ubuntu 24.04 (a `.deb` can ship one; AppImage cannot); release channel and support matrix wording (Ubuntu 22.04 ARM64 = external backends only; CPU-class memory tiers). The uncommitted `scripts/release.sh` change in the working tree (Homebrew `postflight_steps`) is the user's and belongs with this stage.
-
-Deferred from Stage E with reasons: a cancel button for background model loading (switching backend already stops using the runtime, and request cancellation plus the startup timeout exist); real 12 GB machine behaviour and CUDA/Vulkan evidence need hardware the owner provides; a bounded-memory audio decoder (defensive; the decoder runs in a disposable sandboxed window with a header precheck).
-
-Native per-target CI with locked installs and artifact inventories; Mac app/ZIP, Windows installer/ZIP, Linux x64/ARM64 AppImage/deb. Windows/Linux icons, signing configuration, Linux ABI/sandbox/FUSE dependencies, desktop integration and secure-store behavior still need work. Separate building from publishing; current `scripts/release.sh` combines Mac build, GitHub publication and Homebrew update. Clean-machine install/upgrade/uninstall checks and a truthful support matrix are release gates. Do not weaken Electron sandboxing to make a build launch.
+**Publication remains separate.** A version tag builds a draft with checksums. Keep candidates unpublished. Only a stable, reviewed tag should go through `scripts/release.sh` and the Homebrew update. Signing, real 12 GB hardware, CUDA/Vulkan, bounded audio decoding and cancellation of background model loading remain open.
 
 ## Catches and gotchas
 
@@ -191,7 +188,7 @@ npm run pack:evaluation -- /absolute/evaluation-output
 npm run evaluate:runtime -- --backend=embedded --model=/absolute/model.gguf --binary=/absolute/llama-server --projector=/absolute/projector.gguf --output=/absolute/report.json --extended --media --audio="$PWD/tests/fixtures/speech.wav" --offline
 ```
 
-Replace `--offline` with `--download-runtime` to exercise new runtime acquisition in the temporary profile. The current harness still requires an explicit existing `--binary` path as a reference, even in fresh-download mode. Invoke the separately packaged evaluation executable with the same arguments for packaged inference.
+Replace `--offline` with `--download-runtime` to exercise new runtime acquisition in the temporary profile. Invoke the separately packaged evaluation executable with the same arguments for packaged inference.
 
 On the original machine, read-only reference assets are:
 

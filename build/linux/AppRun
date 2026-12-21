@@ -1,0 +1,8 @@
+#!/bin/sh
+# Keep Chromium's sandbox enabled even on systems that restrict user namespaces.
+# On such systems use the system package with its sandbox helper and AppArmor profile.
+set -eu
+appdir=${APPDIR:-$(CDPATH= cd -- "$(dirname -- "$0")" && pwd -P)}
+export LD_LIBRARY_PATH="$appdir/usr/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+export XDG_DATA_DIRS="$appdir/usr/share:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}"
+exec "$appdir/tranzl" "$@"
