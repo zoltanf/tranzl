@@ -26,8 +26,9 @@ const freePort = () => new Promise((resolve, reject) => {
   const server = net.createServer().once('error', reject);
   server.listen(0, '127.0.0.1', () => { const { port } = server.address(); server.close(() => resolve(port)); });
 });
-async function connect(port) {
+async function connect(port, child, diagnostics) {
   for (const end = Date.now() + 60000; Date.now() < end; await sleep(250)) {
+    if (child.exitCode !== null || child.signalCode !== null) throw new Error(`App exited before DevTools was ready: ${diagnostics()}`);
     try {
       const target = (await (await fetch(`http://127.0.0.1:${port}/json`)).json()).find(t => t.type === 'page' && t.url.endsWith('/renderer/index.html'));
       if (!target) continue;
@@ -68,7 +69,7 @@ test('the real app serves IPC to its page, cannot navigate away and quits cleanl
   const exited = new Promise(resolve => child.once('exit', (code, signal) => resolve({ code, signal })));
   let page;
   try {
-    page = await connect(port);
+    page = await connect(port, child, () => stderr.slice(-1500));
     for (let i = 0; i < 100 && !(await page.evaluate(`document.readyState === 'complete' && !!window.tranzl`)); i++) await sleep(100);
 
     const setup = await page.evaluate('window.tranzl.getSetup()');
@@ -92,7 +93,7 @@ test('the real app serves IPC to its page, cannot navigate away and quits cleanl
       assert.equal(await page.evaluate('location.href'), home, `navigation to ${url} must be blocked`);
     }
 
-    if (model) {
+    if (model || (step === 'read' && process.env.TRANZL_UPGRADE_INFERENCE === 'true')) {
       const result = await page.evaluate(`window.tranzl.translate({ text: 'Good morning', targetLanguage: 'German', style: 'translate', effort: 'fast', requestId: 'smoke' })`, 20 * 60000);
       assert.equal(result.ok, true, result.error); assert.match(result.translation, /Guten Morgen/i);
       // The status bar names what runs the model: a listed GPU device, or CPU (the Windows/Linux runtimes are CPU builds).

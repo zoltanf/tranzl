@@ -29,6 +29,11 @@ test('system packages require a case-correct desktop launcher and matching AppAr
   for (const format of ['deb', 'pacman']) assert.throws(() => verifyLinux(dir, format), /lowercase/);
   fs.unlinkSync(join(dir, 'opt/Tranzl/Tranzl'));
   put('opt/Tranzl/tranzl');
+  if (process.platform !== 'win32') {
+    fs.chmodSync(join(dir, 'opt/Tranzl'), 0o700);
+    for (const format of ['deb', 'pacman']) assert.throws(() => verifyLinux(dir, format), /0755/);
+    fs.chmodSync(join(dir, 'opt/Tranzl'), 0o755);
+  }
   for (const format of ['deb', 'pacman']) verifyLinux(dir, format);
   put('DEBIAN/postinst', source('after-install.sh').replace('apparmor-profile', 'apparmor-tranzl'));
   assert.throws(() => verifyLinux(dir, 'deb'), /apparmor-profile/);

@@ -7,16 +7,17 @@ const crypto = require('node:crypto');
 
 function upgradeProfile(step) {
   assert.ok(['seed', 'read', 'locked'].includes(step));
-  const root = fs.realpathSync(process.env.TRANZL_UPGRADE_ROOT);
-  assert.equal(path.dirname(root), fs.realpathSync(os.tmpdir()));
+  const root = fs.realpathSync.native(process.env.TRANZL_UPGRADE_ROOT);
+  assert.equal(path.dirname(root), fs.realpathSync.native(os.tmpdir()));
   assert.match(path.basename(root), /^tranzl-upgrade-[A-Za-z0-9]+$/);
+  const inference = process.env.TRANZL_UPGRADE_INFERENCE === 'true';
   const dir = path.join(root, 'Test profile ü');
   const marker = path.join(root, 'fixture-id');
   if (step === 'seed') {
     fs.mkdirSync(dir);
     fs.writeFileSync(marker, crypto.randomUUID(), { flag: 'wx' });
   }
-  assert.equal(fs.realpathSync(dir), dir);
+  assert.equal(fs.realpathSync.native(dir), dir);
   const id = fs.readFileSync(marker, 'utf8');
   assert.match(id, /^[0-9a-f-]{36}$/);
   const files = ['chats.enc', 'history.enc'].map(file => path.join(dir, file));
@@ -42,7 +43,18 @@ function upgradeProfile(step) {
           input.dispatchEvent(new Event('input'));
           document.getElementById('chat-effort').dispatchEvent(new Event('change'));
         })()`);
+        if (inference) {
+          const choice = await page.evaluate("window.tranzl.chooseBackend('local')");
+          assert.ok(choice.ok, choice.error);
+          console.log('Acquiring the pinned runtime and model through the installed app');
+          const result = await page.evaluate('window.tranzl.downloadModel()', 20 * 60000);
+          assert.ok(result.ok, result.error);
+        }
       } else {
+        if (inference) {
+          assert.equal(setup.backend, 'local');
+          assert.ok(setup.modelReady, 'Upgrade lost the model path or model file');
+        }
         assert.equal(setup.theme, 'dark');
         assert.equal(history.store?.sourceHistory?.[0]?.text, 'history-' + id);
         assert.equal(chats.sessions.find(s => s.id === chats.activeId)?.draft, 'draft-' + id);

@@ -24,6 +24,9 @@ function verifyLinux(dir, format) {
     assert.equal(launcher, read(join(linux, 'AppRun')), 'AppImage must contain our sandboxed launcher');
     assert.doesNotMatch(launcher, /--no-sandbox/);
   } else {
+    if (process.platform !== 'win32') {
+      assert.equal(fs.statSync(base).mode & 0o777, 0o755, `${format}: /opt/Tranzl must be 0755 for desktop users`);
+    }
     fs.accessSync(join(base, 'chrome-sandbox'), fs.constants.X_OK);
     const profile = read(join(base, 'resources/apparmor-profile'));
     assert.equal(profile, read(join(linux, 'apparmor-tranzl')));

@@ -11,8 +11,17 @@ if (!fs.existsSync(prepackaged)) throw new Error(`Package first (npm run pack): 
 if (arch !== process.arch || !['x64', 'arm64'].includes(arch)) throw new Error('Build each installer on its native architecture.');
 const env = { ...process.env, CSC_IDENTITY_AUTO_DISCOVERY: 'false', WIN_CSC_LINK: '', CSC_LINK: '' };
 function build(dir, ...targets) {
+  // Arch compares 0.3.0_rc.3 *above* 0.3.0. Use its pre-release form (0.3.0rc4).
+  const version = require('../package.json').version;
+  const config = ['--config.extends=' + path.join(root, 'electron-builder.yml')];
+  if (targets.includes('pacman')) {
+    config.push('--config.pacman.fpm=--after-upgrade', '--config.pacman.fpm=build/linux/after-upgrade.sh');
+    if (/-rc\.\d+$/.test(version)) {
+      config.push('--config.pacman.fpm=--version', '--config.pacman.fpm=' + version.replace('-rc.', 'rc'));
+    }
+  }
   execFileSync(process.execPath, [require.resolve('electron-builder/cli.js'), '--prepackaged', dir,
-    ...targets, `--${arch}`, '--publish', 'never', '--config', path.join(root, 'electron-builder.yml')],
+    ...targets, `--${arch}`, '--publish', 'never', ...config],
     { stdio: 'inherit', cwd: root, env });
 }
 
@@ -20,6 +29,9 @@ if (process.platform === 'win32') {
   build(prepackaged, '--win', 'nsis', 'zip');
 } else if (process.platform === 'linux') {
   fs.accessSync(path.join(prepackaged, 'tranzl'), fs.constants.X_OK);
+  // Packager's temporary directory is private (0700). FPM preserves that mode
+  // under /opt, where the owner is root rather than the desktop user.
+  fs.chmodSync(prepackaged, 0o755);
   // Builder writes a fallback AppRun, then overlays the prepackaged tree. Supply our
   // launcher only to AppImage, without changing the app used by the system packages.
   const stage = fs.mkdtempSync(path.join(root, 'dist', 'appimage-'));

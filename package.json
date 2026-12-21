@@ -1,6 +1,6 @@
 {
   "name": "tranzl",
-  "version": "0.3.0-rc.3",
+  "version": "0.3.0-rc.4",
   "description": "Private, on-device translation, text editing and chat",
   "main": "src/main.js",
   "scripts": {

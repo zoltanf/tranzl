@@ -1,5 +1,7 @@
 #!/bin/sh
 set -e
+# dpkg can retain the private mode of an existing directory on upgrade from RC3.
+chmod 0755 /opt/Tranzl
 # Chromium's sandbox helper (SUID) for kernels without unprivileged user namespaces.
 if [ -f /opt/Tranzl/chrome-sandbox ]; then chown root:root /opt/Tranzl/chrome-sandbox && chmod 4755 /opt/Tranzl/chrome-sandbox; fi
 # AppArmor profile so the renderer sandbox works on Ubuntu 24.04+.

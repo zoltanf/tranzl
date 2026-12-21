@@ -3,12 +3,14 @@
 set -euo pipefail
 [[ -f /.dockerenv && -e /etc/arch-release && ! -e /opt/Tranzl ]]
 pacman -Syu --noconfirm --needed desktop-file-utils
-old=(/candidates/*-rc.2-linux-x64.pkg.tar.xz)
-new=(/candidates/*-rc.3-linux-x64.pkg.tar.xz)
+old=(/candidates/*-rc.3-linux-x64.pkg.tar.xz)
+new=(/candidates/*-rc.4-linux-x64.pkg.tar.xz)
 desktop=/usr/share/applications/tranzl.desktop
 check_package() {
   pacman -Q tranzl
-  test "$(pacman -Q tranzl)" = 'tranzl 0.3.0_rc.3-1'
+  test "$(pacman -Q tranzl)" = 'tranzl 0.3.0rc4-1'
+  test "$(vercmp 0.3.0-1 0.3.0rc4-1)" -gt 0
+  runuser -u nobody -- test -x /usr/bin/tranzl
   test -x /usr/bin/tranzl
   test "$(readlink -f /usr/bin/tranzl)" = /opt/Tranzl/tranzl
   desktop-file-validate "$desktop"
@@ -28,4 +30,3 @@ pacman -U --noconfirm "${old[0]}"
 pacman -U --noconfirm "${new[0]}"
 check_package
 remove_package
-echo "Stable version versus RC3 (expected positive): $(vercmp 0.3.0-1 0.3.0_rc.3-1)"

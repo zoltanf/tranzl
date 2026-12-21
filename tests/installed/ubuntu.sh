@@ -2,8 +2,8 @@
 # Only run in a disposable GitHub-hosted Ubuntu VM. Keep its system sandbox policy.
 set -euo pipefail
 [[ ${GITHUB_ACTIONS:-} == true && ${TRANZL_RUNNER:-} == github-hosted && ! -e /opt/Tranzl ]]
-old=("$RUNNER_TEMP"/candidates/*-rc.2-*.deb)
-new=("$RUNNER_TEMP"/candidates/*-rc.3-*.deb)
+old=("$RUNNER_TEMP"/candidates/*-rc.3-*.deb)
+new=("$RUNNER_TEMP"/candidates/*-rc.4-*.deb)
 desktop=/usr/share/applications/tranzl.desktop
 profile=/etc/apparmor.d/tranzl
 export TRANZL_EXECUTABLE=/opt/Tranzl/tranzl
@@ -15,7 +15,7 @@ unset XDG_CONFIG_HOME XDG_DATA_HOME XDG_CACHE_HOME
 printf %s 'disposable-session' | gnome-keyring-daemon --unlock --components=secrets
 gnome-keyring-daemon --start --components=secrets
 check_package() {
-  test "$(dpkg-query -W -f='${Version}' tranzl)" = '0.3.0~rc.3'
+  test "$(dpkg-query -W -f='${Version}' tranzl)" = '0.3.0~rc.4'
   desktop-file-validate "$desktop"
   grep -Fx "Exec=$TRANZL_EXECUTABLE %U" "$desktop"
   find /usr/share/icons/hicolor -name tranzl.png | grep .
@@ -35,8 +35,10 @@ check_package
 node --test tests/app-smoke.cjs
 remove_package
 sudo dpkg -i "${old[0]}"
-# RC2's desktop entry is broken. Start its actual binary to create the upgrade fixture.
-TRANZL_EXECUTABLE=/opt/Tranzl/Tranzl TRANZL_UPGRADE_STEP=seed node --test tests/app-smoke.cjs
+# RC3 installs a private root directory. Allow access only to seed the old fixture.
+sudo chmod 0755 /opt/Tranzl
+TRANZL_UPGRADE_STEP=seed node --test tests/app-smoke.cjs
+sudo chmod 0700 /opt/Tranzl
 sudo dpkg -i "${new[0]}"
 check_package
 for mode in read locked read; do

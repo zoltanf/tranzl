@@ -23,9 +23,9 @@ function Test-Candidate([string]$mode) {
   node --test tests/app-smoke.cjs
   if ($LASTEXITCODE -ne 0) { throw "Smoke test failed ($mode)" }
 }
-Install-Candidate '0.3.0-rc.2'
-Test-Candidate 'seed'
 Install-Candidate '0.3.0-rc.3'
+Test-Candidate 'seed'
+Install-Candidate '0.3.0-rc.4'
 Test-Candidate 'read'
 Test-Candidate 'read'
 $job = Start-Process -FilePath (Join-Path $dir 'Uninstall Tranzl.exe') -ArgumentList '/S /currentuser' -PassThru -Wait

@@ -1,9 +1,14 @@
 name: Installed candidate checks
 
-# Exercise the exact RC2 -> RC3 upgrade outside the source/build environment.
+# Test fresh native installers and upgrades from the pinned RC3 build.
 # Match original build artifacts against the draft digests. No write permission or releases.
 on:
   workflow_dispatch:
+    inputs:
+      inference:
+        description: Download the model through the installed baseline and translate after upgrade
+        type: boolean
+        default: false
   push:
     branches: [codex/unified-inference-evaluation]
     paths: ['.github/workflows/installed.yml', 'tests/installed/**']
@@ -24,16 +29,17 @@ jobs:
           - { system: Windows, runner: windows-2025, suffix: win-x64.exe }
     name: ${{ matrix.system }} / ${{ matrix.suffix }}
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 30
+    timeout-minutes: 60
+    env:
+      TRANZL_UPGRADE_INFERENCE: ${{ inputs.inference || contains(github.event.head_commit.message, '[installed-model]') }}
     steps:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
-          sparse-checkout: tests
       - uses: actions/setup-node@v7
         with:
           node-version: 24
-      - name: Verify the original build outputs against the RC2 and RC3 draft digests
+      - name: Verify baseline installer against its draft digest
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
@@ -41,13 +47,25 @@ jobs:
           BUILDER: ${{ matrix.runner }}
         run: |
           mkdir -p "$RUNNER_TEMP/candidates"
-          for entry in 2:36839602311 3:50745325890; do
-            rc=${entry%:*}
-            file="Tranzl-0.3.0-rc.$rc-$SUFFIX"
-            gh run download "${entry#*:}" --repo "$GITHUB_REPOSITORY" -n "installers-$BUILDER" -D "$RUNNER_TEMP/build-$rc"
-            mv "$RUNNER_TEMP/build-$rc/$file" "$RUNNER_TEMP/candidates/"
-            grep -F "  $file" tests/installed/SHA256SUMS.txt | (cd "$RUNNER_TEMP/candidates" && sha256sum --check)
-          done
+          file="Tranzl-0.3.0-rc.3-$SUFFIX"
+          gh run download 50745325890 --repo "$GITHUB_REPOSITORY" -n "installers-$BUILDER" -D "$RUNNER_TEMP/baseline"
+          mv "$RUNNER_TEMP/baseline/$file" "$RUNNER_TEMP/candidates/"
+          grep -F "  $file" tests/installed/SHA256SUMS.txt | (cd "$RUNNER_TEMP/candidates" && sha256sum --check)
+      - name: Build native candidate without publishing
+        shell: bash
+        env:
+          SUFFIX: ${{ matrix.suffix }}
+        run: |
+          if [ "$RUNNER_OS" = Linux ]; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends libarchive-tools libfuse2t64
+          fi
+          npm ci
+          node -e "console.log(require('electron'))"
+          npm run pack
+          npm run installers
+          npm run verify:installers
+          cp "dist/installers/Tranzl-$(node -p "require('./package.json').version")-$SUFFIX" "$RUNNER_TEMP/candidates/"
       - name: Arch package manager and desktop integration
         if: matrix.system == 'Arch'
         run: |
@@ -57,7 +75,6 @@ jobs:
         env:
           TRANZL_RUNNER: ${{ runner.environment }}
         run: |
-          sudo apt-get update
           sudo apt-get install -y --no-install-recommends xvfb xauth dbus-daemon gnome-keyring desktop-file-utils apparmor
           xvfb-run -a -s "-screen 0 1920x1080x24" dbus-run-session -- bash tests/installed/ubuntu.sh
       - name: Windows per-user install, persistence, upgrade and removal
