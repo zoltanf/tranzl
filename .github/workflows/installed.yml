@@ -46,7 +46,7 @@ jobs:
             file="Tranzl-0.3.0-rc.$rc-$SUFFIX"
             gh run download "${entry#*:}" --repo "$GITHUB_REPOSITORY" -n "installers-$BUILDER" -D "$RUNNER_TEMP/build-$rc"
             mv "$RUNNER_TEMP/build-$rc/$file" "$RUNNER_TEMP/candidates/"
-            awk -v file="$file" '{sub(/\r$/, )} $2 == file' tests/installed/SHA256SUMS.txt | (cd "$RUNNER_TEMP/candidates" && sha256sum --check)
+            grep -F "  $file" tests/installed/SHA256SUMS.txt | (cd "$RUNNER_TEMP/candidates" && sha256sum --check)
           done
       - name: Arch package manager and desktop integration
         if: matrix.system == 'Arch'
