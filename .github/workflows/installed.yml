@@ -1,0 +1,72 @@
+name: Installed candidate checks
+
+# Exercise the exact RC2 -> RC3 upgrade outside the source/build environment.
+# Pin both checksum files. Do not publish, upload draft packages, or run on PRs.
+on:
+  workflow_dispatch:
+  push:
+    branches: [codex/unified-inference-evaluation]
+    paths: ['.github/workflows/installed.yml', 'tests/installed/**']
+
+permissions:
+  contents: read
+
+jobs:
+  install:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { system: Arch, runner: ubuntu-24.04, suffix: linux-x64.pkg.tar.xz }
+          - { system: Ubuntu, runner: ubuntu-24.04, suffix: linux-amd64.deb }
+          - { system: Ubuntu, runner: ubuntu-24.04-arm, suffix: linux-arm64.deb }
+          - { system: Windows, runner: windows-2025, suffix: win-x64.exe }
+    name: ${{ matrix.system }} / ${{ matrix.suffix }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          sparse-checkout: tests
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Fetch and authenticate draft installers
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SUFFIX: ${{ matrix.suffix }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/candidates"
+          cd "$RUNNER_TEMP/candidates"
+          for rc in 2 3; do
+            version=0.3.0-rc.$rc
+            file="Tranzl-$version-$SUFFIX"
+            gh release download "v$version" --repo "$GITHUB_REPOSITORY" -p "$file" -p SHA256SUMS.txt
+            if [ "$rc" = 2 ]; then
+              pin=6044a664def8f32c6eb86b2fbd1638c185eca933dc44f3c628dd60115f6a1be4
+            else
+              pin=4a68149860fbe63c631f38e53a76aed6b0b91aeb8c94e79a4c8eabc02e708c47
+            fi
+            echo "$pin  SHA256SUMS.txt" | sha256sum --check
+            awk -v file="$file" '$2 == file' SHA256SUMS.txt | sha256sum --check
+            mv SHA256SUMS.txt "SHA256SUMS-$rc.txt"
+          done
+      - name: Arch package manager and desktop integration
+        if: matrix.system == 'Arch'
+        run: |
+          docker run --rm -i -v "$RUNNER_TEMP/candidates:/candidates:ro" archlinux:base bash -s < tests/installed/arch.sh
+      - name: Ubuntu install, keyring, upgrade and removal
+        if: matrix.system == 'Ubuntu'
+        env:
+          TRANZL_RUNNER: ${{ runner.environment }}
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends xvfb xauth dbus-daemon gnome-keyring desktop-file-utils apparmor
+          xvfb-run -a -s "-screen 0 1920x1080x24" dbus-run-session -- bash tests/installed/ubuntu.sh
+      - name: Windows per-user install, persistence, upgrade and removal
+        if: matrix.system == 'Windows'
+        env:
+          TRANZL_RUNNER: ${{ runner.environment }}
+        run: ./tests/installed/windows.ps1

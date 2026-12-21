@@ -50,12 +50,17 @@ async function connect(port) {
 }
 
 test('the real app serves IPC to its page, cannot navigate away and quits cleanly', { timeout: 30 * 60000 }, async t => {
-  const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'tranzl-smoke-'));
-  t.after(() => { try { fs.rmSync(profile, { recursive: true, force: true, maxRetries: 3 }); } catch {} });
+  const step = process.env.TRANZL_UPGRADE_STEP;
+  const upgrade = step && require('./installed/profile.cjs').upgradeProfile(step);
+  const profile = upgrade?.dir || fs.mkdtempSync(path.join(os.tmpdir(), 'tranzl-smoke-'));
+  if (!upgrade) t.after(() => { try { fs.rmSync(profile, { recursive: true, force: true, maxRetries: 3 }); } catch {} });
   const model = process.env.TRANZL_SMOKE_MODEL;
+  if (upgrade) assert.ok(!model, 'Run inference in its own temporary profile');
   if (model) fs.writeFileSync(path.join(profile, 'settings.json'), JSON.stringify({ backend: 'local', localModelPath: model }));
   const port = await freePort();
-  const flags = [`--remote-debugging-port=${port}`, '--remote-allow-origins=http://127.0.0.1', ...KEYCHAIN_FLAGS];
+  // The keyring harness runs with a private D-Bus session and a disposable home.
+  const keychain = process.platform === 'linux' && upgrade && step !== 'locked' ? ['--password-store=gnome-libsecret'] : KEYCHAIN_FLAGS;
+  const flags = [`--remote-debugging-port=${port}`, '--remote-allow-origins=http://127.0.0.1', ...keychain];
   const [command, args] = process.env.TRANZL_EXECUTABLE ? [process.env.TRANZL_EXECUTABLE, flags] : [require('electron'), [appRoot, ...flags]];
   const child = spawn(command, args, { env: { ...process.env, TRANZL_TEST_PROFILE: profile }, stdio: ['ignore', 'ignore', 'pipe'] });
   let stderr = ''; child.stderr.on('data', chunk => { stderr += chunk; });
@@ -70,7 +75,8 @@ test('the real app serves IPC to its page, cannot navigate away and quits cleanl
     assert.equal(typeof setup.modelLabel, 'string', 'IPC from the app page works');
     const chats = await page.evaluate('window.tranzl.chatLoad()');
     // With the basic store Electron reports encryption unavailable or basic_text; either way nothing may persist.
-    if (process.platform === 'linux') { assert.equal(chats.persistent, false, 'the basic store is never used for saved data'); assert.match(chats.error, /only last until you close the app/); }
+    if (upgrade) await upgrade.check(page, setup, chats);
+    else if (process.platform === 'linux') { assert.equal(chats.persistent, false, 'the basic store is never used for saved data'); assert.match(chats.error, /only last until you close the app/); }
     else assert.equal(chats.persistent, true);
     if (process.env.TRANZL_EXPECT_EMBEDDED === 'unavailable') assert.match(setup.embeddedUnavailable || '', /needs glibc [\d.]+ or newer/);
     if (process.env.TRANZL_EXPECT_EMBEDDED === 'available') assert.equal(setup.embeddedUnavailable, null);
@@ -100,6 +106,7 @@ test('the real app serves IPC to its page, cannot navigate away and quits cleanl
     else child.kill('SIGTERM');
     const result = await within(30000, 'clean exit', exited);
     assert.deepEqual(result, { code: 0, signal: null }, `expected a clean exit\n${stderr.slice(-2000)}`);
+    upgrade?.afterExit();
     // A process the app left behind can hold its stderr pipe open and keep this test alive
     // forever. Name any such process, then release the pipe.
     if (await within(3000, 'stderr close', stderrClosed).then(() => false, () => true)) {
