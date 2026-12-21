@@ -1,7 +1,7 @@
 name: Installed candidate checks
 
 # Exercise the exact RC2 -> RC3 upgrade outside the source/build environment.
-# Pin both checksum files. Do not publish, upload draft packages, or run on PRs.
+# Match original build artifacts against the draft digests. No write permission or releases.
 on:
   workflow_dispatch:
   push:
@@ -10,6 +10,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 jobs:
   install:
@@ -32,26 +33,20 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 24
-      - name: Fetch and authenticate draft installers
+      - name: Verify the original build outputs against the RC2 and RC3 draft digests
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
           SUFFIX: ${{ matrix.suffix }}
+          BUILDER: ${{ matrix.runner }}
         run: |
           mkdir -p "$RUNNER_TEMP/candidates"
-          cd "$RUNNER_TEMP/candidates"
-          for rc in 2 3; do
-            version=0.3.0-rc.$rc
-            file="Tranzl-$version-$SUFFIX"
-            gh release download "v$version" --repo "$GITHUB_REPOSITORY" -p "$file" -p SHA256SUMS.txt
-            if [ "$rc" = 2 ]; then
-              pin=6044a664def8f32c6eb86b2fbd1638c185eca933dc44f3c628dd60115f6a1be4
-            else
-              pin=4a68149860fbe63c631f38e53a76aed6b0b91aeb8c94e79a4c8eabc02e708c47
-            fi
-            echo "$pin  SHA256SUMS.txt" | sha256sum --check
-            awk -v file="$file" '$2 == file' SHA256SUMS.txt | sha256sum --check
-            mv SHA256SUMS.txt "SHA256SUMS-$rc.txt"
+          for entry in 2:36839602311 3:50745325890; do
+            rc=${entry%:*}
+            file="Tranzl-0.3.0-rc.$rc-$SUFFIX"
+            gh run download "${entry#*:}" --repo "$GITHUB_REPOSITORY" -n "installers-$BUILDER" -D "$RUNNER_TEMP/build-$rc"
+            mv "$RUNNER_TEMP/build-$rc/$file" "$RUNNER_TEMP/candidates/"
+            awk -v file="$file" '{sub(/\r$/, )} $2 == file' tests/installed/SHA256SUMS.txt | (cd "$RUNNER_TEMP/candidates" && sha256sum --check)
           done
       - name: Arch package manager and desktop integration
         if: matrix.system == 'Arch'
