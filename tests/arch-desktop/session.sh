@@ -22,25 +22,44 @@ swaymsg -rt get_outputs | jq -e '.[] | select(.active) | {name,rect,scale}'
 printf %s 'disposable-session' | gnome-keyring-daemon --unlock --components=secrets
 gnome-keyring-daemon --start --components=secrets
 
-export TRANZL_EXECUTABLE=/usr/bin/tranzl
+if [[ $1 == appimage ]]; then
+  export TRANZL_EXECUTABLE="$HOME/Tranzl.AppImage"
+else
+  export TRANZL_EXECUTABLE=/usr/bin/tranzl
+fi
 test -x "$TRANZL_EXECUTABLE"
-if [[ $1 == seed ]]; then
-  # Exercise the actual desktop entry without any Electron command-line overrides.
-  TRANZL_TEST_PROFILE="$(mktemp -d /var/tmp/tranzl-smoke-XXXXXXXX)" gtk-launch tranzl
+if [[ $1 == seed || $1 == appimage ]]; then
+  # Start each distribution without Electron command-line overrides.
+  launch=(gtk-launch tranzl)
+  if [[ $1 == appimage ]]; then launch=("$TRANZL_EXECUTABLE"); fi
+  TRANZL_TEST_PROFILE="$(mktemp -d /var/tmp/tranzl-smoke-XXXXXXXX)" "${launch[@]}" &
+  launcher=$!
   pid=
   for _ in {1..120}; do
     pid=$(swaymsg -rt get_tree | jq -r '.. | objects | select(.focused and .shell == "xdg_shell" and .app_id) | .pid')
-    if [[ -n $pid && $(readlink "/proc/$pid/exe") == /opt/Tranzl/tranzl ]]; then break; fi
+    if [[ -n $pid && $(readlink "/proc/$pid/exe") == */tranzl ]]; then break; fi
     sleep 0.25
   done
   swaymsg -rt get_tree | jq '.. | objects | select(.pid) | {pid,app_id,shell,focused,rect}'
-  test "$(readlink "/proc/$pid/exe")" = /opt/Tranzl/tranzl
+  exe=$(readlink "/proc/$pid/exe")
+  if [[ $1 == appimage ]]; then
+    [[ $exe == */tranzl ]]
+    findmnt -rn -T "$exe" -o FSTYPE,TARGET | grep '^fuse'
+  else
+    test "$exe" = /opt/Tranzl/tranzl
+  fi
   swaymsg "[pid=$pid] kill"
+  wait "$launcher"
   for _ in {1..100}; do
     [[ -d /proc/$pid ]] || break
     sleep 0.1
   done
   [[ ! -d /proc/$pid ]]
+  if [[ $1 == appimage ]]; then
+    # Confirm that closing the app released its mount.
+    [[ ! -e $exe ]]
+    exit 0
+  fi
 else
   [[ $1 == read && $(ip -j link | jq -r '.[].ifname') == lo ]]
   ip -brief link

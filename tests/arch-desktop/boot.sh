@@ -7,6 +7,7 @@ cp "$GITHUB_WORKSPACE"/tests/arch-desktop/{guest,session}.sh seed/
 cp "$GITHUB_WORKSPACE/tests/app-smoke.cjs" seed/tests/
 cp "$GITHUB_WORKSPACE/tests/installed/profile.cjs" seed/tests/installed/
 cp rc4/Tranzl-0.3.0-rc.4-linux-x64.pkg.tar.xz seed/candidate.pkg.tar.xz
+cp rc4/Tranzl-0.3.0-rc.4-linux-x86_64.AppImage seed/Tranzl.AppImage
 printf '%s\n' "$INFERENCE" > seed/inference
 printf 'instance-id: tranzl-arch\nlocal-hostname: tranzl-arch\n' > seed/meta-data
 cat > seed/user-data <<'EOF'

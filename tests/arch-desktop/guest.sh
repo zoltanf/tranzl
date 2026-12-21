@@ -4,6 +4,8 @@ set -euo pipefail
 [[ -e /etc/arch-release && $(systemd-detect-virt) == kvm && -f /mnt/candidate.pkg.tar.xz ]]
 uname -a
 df -h /
+# Load the running kernel's module before pacman can replace it on disk.
+modprobe fuse
 pacman -Syu --noconfirm --needed sway gnome-keyring gtk3 ttf-dejavu nodejs jq iproute2
 pacman -U --noconfirm /mnt/candidate.pkg.tar.xz
 pacman -Q tranzl sway gnome-keyring
@@ -28,3 +30,8 @@ pacman -R --noconfirm tranzl
 [[ ! -e /opt/Tranzl/tranzl && ! -L /usr/bin/tranzl && ! -e /usr/share/applications/tranzl.desktop ]]
 test -s "$profile/Test profile ü/chats.enc"
 test -s "$profile/Test profile ü/history.enc"
+
+# Install FUSE only after the package test so it cannot hide a missing dependency.
+pacman -S --noconfirm --needed fuse2
+install -m 755 -o tester /mnt/Tranzl.AppImage /home/tester/Tranzl.AppImage
+run_session appimage
