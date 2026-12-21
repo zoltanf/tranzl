@@ -6,6 +6,7 @@ mkdir -p seed/tests/installed
 cp "$GITHUB_WORKSPACE"/tests/arch-desktop/{guest,session}.sh seed/
 cp "$GITHUB_WORKSPACE/tests/app-smoke.cjs" seed/tests/
 cp "$GITHUB_WORKSPACE/tests/installed/profile.cjs" seed/tests/installed/
+cp "$GITHUB_WORKSPACE/build/icon.png" seed/clipboard.png
 cp rc4/Tranzl-0.3.0-rc.4-linux-x64.pkg.tar.xz seed/candidate.pkg.tar.xz
 cp rc4/Tranzl-0.3.0-rc.4-linux-x86_64.AppImage seed/Tranzl.AppImage
 printf '%s\n' "$INFERENCE" > seed/inference
@@ -14,7 +15,8 @@ cat > seed/user-data <<'EOF'
 #!/bin/bash
 exec >/dev/ttyS0 2>&1
 set -e
-trap 'echo "TRANZL_ARCH_EXIT=$?"; systemctl poweroff --no-block' EXIT
+# Terminal programs can leave cursor escape sequences on the current line.
+trap 'printf "\nTRANZL_ARCH_EXIT=%d\n" "$?"; systemctl poweroff --no-block' EXIT
 echo TRANZL_ARCH_START
 mount -o ro -L cidata /mnt
 bash /mnt/guest.sh

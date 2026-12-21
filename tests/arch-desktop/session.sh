@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # A fresh Wayland compositor and secrets service for each login.
 set -euo pipefail
+trap 'echo "Desktop check failed at line $LINENO (status $?)" >&2' ERR
 [[ $EUID != 0 && $HOME == /home/tester && -e /mnt/candidate.pkg.tar.xz ]]
 export WLR_BACKENDS=headless WLR_RENDERER=pixman WLR_LIBINPUT_NO_DEVICES=1
 export XDG_SESSION_TYPE=wayland XDG_CURRENT_DESKTOP=sway GDK_BACKEND=wayland
@@ -36,7 +37,7 @@ if [[ $1 == seed || $1 == appimage ]]; then
   launcher=$!
   pid=
   for _ in {1..120}; do
-    pid=$(swaymsg -rt get_tree | jq -r '.. | objects | select(.focused and .shell == "xdg_shell" and .app_id) | .pid')
+    pid=$(swaymsg -rt get_tree | jq -r '.. | objects | select(.focused and .shell == "xdg_shell" and .app_id == "tranzl") | .pid')
     if [[ -n $pid && $(readlink "/proc/$pid/exe") == */tranzl ]]; then break; fi
     sleep 0.25
   done
@@ -45,6 +46,7 @@ if [[ $1 == seed || $1 == appimage ]]; then
   if [[ $1 == appimage ]]; then
     [[ $exe == */tranzl ]]
     findmnt -rn -T "$exe" -o FSTYPE,TARGET | grep '^fuse'
+    mount_dir=$(findmnt -rn -T "$exe" -o TARGET)
   else
     test "$exe" = /opt/Tranzl/tranzl
   fi
@@ -56,10 +58,20 @@ if [[ $1 == seed || $1 == appimage ]]; then
   done
   [[ ! -d /proc/$pid ]]
   if [[ $1 == appimage ]]; then
-    # Confirm that closing the app released its mount.
-    [[ ! -e $exe ]]
-    exit 0
+    # The FUSE helper unmounts asynchronously after the last client exits.
+    for _ in {1..100}; do
+      if ! mountpoint -q "$mount_dir" && [[ ! -e $exe ]]; then
+        echo 'AppImage mount released'
+        exit 0
+      fi
+      sleep 0.1
+    done
+    echo "AppImage mount still present at $mount_dir" >&2
+    exit 1
   fi
+  # Seed only this disposable compositor's clipboard with a known 512 x 512 PNG.
+  wl-copy --type image/png < /mnt/clipboard.png
+  export TRANZL_SMOKE_CLIPBOARD=true
 else
   [[ $1 == read && $(ip -j link | jq -r '.[].ifname') == lo ]]
   ip -brief link
