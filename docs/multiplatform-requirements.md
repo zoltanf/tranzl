@@ -1,6 +1,6 @@
 # Unified inference and multiplatform requirements
 
-Stages A–D passed on the documented targets. Stage E recovery is implemented, with real low-memory and additional GPU hardware checks outstanding. Stage F is in progress with 0.3.0-rc.3. The public release remains 0.2.3 for Apple Silicon. See the [handoff](agent-handoff.md) and [runtime evidence](runtime-evaluation.md).
+Stages A–D passed on the documented targets. Stage E recovery is implemented, with real low-memory and additional GPU hardware checks outstanding. Stage F is testing [installed packages](installer-validation.md) for 0.3.0-rc.4. The public release remains 0.2.3 for Apple Silicon. See the [handoff](agent-handoff.md) and [runtime evidence](runtime-evaluation.md).
 
 ## Objective and precedence
 

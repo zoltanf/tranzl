@@ -22,7 +22,7 @@ Requirements: Apple Silicon Mac, ~8 GB free RAM for the embedded model.
 
 ## Windows and Linux release candidates
 
-The following packages are for testing. GitHub drafts are visible only to maintainers with access. Skip RC2 on Linux because the launchers point to the wrong executable. Windows and Linux builds are unsigned, so Windows may display a SmartScreen warning. Verify each download against the matching `SHA256SUMS.txt`.
+The following packages are for testing. GitHub drafts are visible only to maintainers with access. Skip RC2 and RC3 on Linux. RC2 has broken launchers. The RC3 Debian and Arch packages make the app directory accessible only to root. Windows and Linux builds are unsigned, so Windows may display a SmartScreen warning. Verify each download against the matching `SHA256SUMS.txt`.
 
 | Target | Artifact suffix (x64 / ARM64) | Install |
 | --- | --- | --- |
@@ -31,7 +31,7 @@ The following packages are for testing. GitHub drafts are visible only to mainta
 | Arch Linux / Omarchy | `linux-x64.pkg.tar.*` / `linux-aarch64.pkg.tar.*` | `sudo pacman -U ./Tranzl-<version>-linux-<arch>.pkg.tar.*` |
 | Linux AppImage | `linux-x86_64.AppImage` / `linux-arm64.AppImage` | Mark executable and run. Requires FUSE 2 and a system that allows Chromium to create its sandbox. |
 
-On Ubuntu 24.04 and newer, use the Debian package. It installs an AppArmor profile for `/opt/Tranzl/tranzl`. If your system restricts unprivileged user namespaces, the AppImage may fail to start. Keep the sandbox enabled.
+On Ubuntu 24.04 and newer, use the Debian package from RC4 or later. It installs an AppArmor profile for `/opt/Tranzl/tranzl`. If your system restricts unprivileged user namespaces, the AppImage may fail to start. Keep the sandbox enabled.
 
 Embedded inference on these targets runs on the CPU (GPU builds are not shipped yet): it needs a 12 GB-class machine (reduced 4,096-token context) or 16 GB for the full context, and on Linux ARM64 glibc 2.38+ (Ubuntu 24.04 or newer; Ubuntu 22.04 ARM64 can use LM Studio or Ollama).
 
@@ -61,6 +61,8 @@ npm run pack && npm run installers
 ```
 
 Run `npm run verify:installers` to extract and inspect the native archives without installing them. Windows needs 7-Zip on PATH. Linux needs `dpkg-deb` and `bsdtar`. Set `TRANZL_SMOKE_INSTALLERS=1` on Linux with a display to also launch each extracted app with a temporary profile.
+
+For the installed application checks and the remaining desktop tests, see [installer validation](docs/installer-validation.md).
 
 ### Release workflow
 

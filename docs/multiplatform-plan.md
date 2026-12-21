@@ -1,6 +1,6 @@
 # Windows and Linux implementation plan
 
-Stages A–D passed on the documented targets. Stage E recovery is implemented, with real low-memory and additional GPU hardware checks outstanding. Stage F is in progress with 0.3.0-rc.3. The public release remains 0.2.3 for Apple Silicon. See the [handoff](agent-handoff.md) and [runtime evidence](runtime-evaluation.md).
+Stages A–D passed on the documented targets. Stage E recovery is implemented, with real low-memory and additional GPU hardware checks outstanding. Stage F is testing [installed packages](installer-validation.md) for 0.3.0-rc.4. The public release remains 0.2.3 for Apple Silicon. See the [handoff](agent-handoff.md) and [runtime evidence](runtime-evaluation.md).
 
 ## Execution order and tracking
 
@@ -13,7 +13,7 @@ Read [requirements and acceptance criteria](multiplatform-requirements.md) first
 | C — Portable foundations | Runtime manifest, Node build scripts, shared secure storage, capability reporting, portable fixtures and converter decision | Passed on Mac ARM64; see agent handoff and runtime evidence |
 | D — Native target builds | Windows x64, Linux x64, Linux ARM64 packaged CPU generation and attachment smoke checks on native targets | Passed in CI (CPU, hosted runners); see agent handoff and runtime evaluation |
 | E — Recovery and acceleration | Bounded CPU recovery, actionable errors, measured hardware support and resource limits | Done except hardware-bound items: memory policy, runtime probe before download, bounded GPU→CPU and context→4,096 recovery, CPU-only setting, failure classes, device reporting. GPU validation (Metal verified on the Mac; CUDA/Vulkan need hardware) and real 12 GB machines remain |
-| F — Installers and releases | Native CI, signed artifacts where configured, clean-machine install/upgrade checks and documented support matrix | In progress. RC3 adds final archive checks. Clean-machine installation, upgrades and signing remain open. |
+| F — Installers and releases | Native CI, signed artifacts where configured, clean-machine install/upgrade checks and documented support matrix | In progress. RC4 checks installed packages and upgrades. Real desktop validation and signing remain open. |
 
 Stages are reviewable changes, not a single rewrite. Reinspect the working tree before each stage and preserve concurrent changes. Keep this table and the evidence record current. Do not claim a completed stage without its exit evidence.
 

@@ -1,6 +1,6 @@
 # Agent handoff: unified inference and multiplatform support
 
-Current checkpoint — 0.3.0-rc.3 installer fixes on `codex/unified-inference-evaluation`. See Stage F below for the current release gates. Earlier stages record historical results.
+Current checkpoint — 0.3.0-rc.4 installed-package tests on `codex/unified-inference-evaluation`. See Stage F below for the current release gates. Earlier stages record historical results.
 
 ## User intent and working rules
 
@@ -31,6 +31,7 @@ The plan's “Starting point” and older dependency references describe the pre
 | `da55759` | Stage A: isolated A/B evaluation, managed server prototype, lifecycle tests and adoption evidence |
 | `b43d77b` | Stage B: production integration, verified resumable asset acquisition, removal of old worker/dependency, packaged validation |
 | `ae1b835` | Draft 0.3.0-rc.2 with all nine artifacts. Do not distribute the broken Linux builds. |
+| `8aba351` | Draft 0.3.0-rc.3. Its Debian and Arch packages have a root-only application directory. |
 
 Release: https://github.com/zoltanf/tranzl/releases/tag/v0.2.3 . Homebrew tap was updated and verified. Release ZIP SHA-256: `b5b67faa31c930fe7b9bc405aea90b62057239655a4c7f29ed4bf7aac3bc52c0`.
 
@@ -150,7 +151,7 @@ Electron Packager produces the native app. electron-builder consumes it with `--
 
 **RC3 changes.** Electron Packager now emits lowercase `tranzl` for Linux to match both desktop launchers and AppArmor. Debian and Arch use the builder's profile template mechanism. Debian installs `resources/apparmor-profile` and keeps the profile on upgrades. AppImage uses the project's AppRun and an empty default argument list. Both the old desktop flag and the runtime fallback disabled the sandbox.
 
-`npm run verify:installers` checks the final native archives. Release CI also launches the extracted Linux packages on disposable runners. The runners allow unprivileged user namespaces. That check does not exercise Ubuntu's installed AppArmor policy or a FUSE mount. The next gate is a clean install, upgrade, restart and uninstall on each supported desktop, including keyring-backed persistence, shortcuts and real inference. Windows Server CI does not establish Windows 11 support. Validate Ubuntu 26.04 and Arch separately.
+**RC4 work.** [Installer validation](installer-validation.md) tracks package manager checks and remaining desktop tests. RC3 passed extraction because the test user owned the directory. Once installed, `/opt/Tranzl` was root-owned with mode 0700. Set mode 0755 before FPM, check the archived directory mode and exercise real package upgrades. The installed checks use temporary profiles and keep Ubuntu’s system sandbox policy in place. The native and archive smoke jobs still use more permissive disposable runners.
 
 **Publication remains separate.** A version tag builds a draft with checksums. Keep candidates unpublished. Only a stable, reviewed tag should go through `scripts/release.sh` and the Homebrew update. Signing, real 12 GB hardware, CUDA/Vulkan, bounded audio decoding and cancellation of background model loading remain open.
 

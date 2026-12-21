@@ -1,0 +1,39 @@
+# Installed application validation
+
+The last public release is 0.2.3 for Apple Silicon. Keep RC2 and RC3 out of Linux distribution. Use an isolated account or a disposable VM for installation tests. Do not run these checks against a normal Tranzl profile.
+
+## What failed in RC3
+
+[RC3 archive checks](https://github.com/zoltanf/tranzl/actions/runs/50745325890) verified the desktop commands and launched the extracted apps. The user who extracted the files owned the application directory. [Installing through a package manager](https://github.com/zoltanf/tranzl/actions/runs/50747923744) changed the owner to root. Both Debian and Arch archives preserved mode 0700 on `/opt/Tranzl`, blocking desktop users. Both Ubuntu runners reproduced the permission error. Arch’s root-only checks missed it.
+
+RC4 sets the application directory to 0755 before packaging. The archive test checks its mode, and the installed tests use an unprivileged user. The upgrade fixture on Ubuntu temporarily changes only RC3’s directory mode to seed test data, then restores 0700 before upgrading.
+
+Arch also ranked `0.3.0_rc.3-1` above `0.3.0-1`. RC4 uses `0.3.0rc4-1`. A tester moving directly from the older draft may see a downgrade warning. The release gate is that the stable package sorts after the corrected candidates.
+
+## RC4 results
+
+Commit [a8cfc46](https://github.com/zoltanf/tranzl/commit/a8cfc46cd7653b165aa7f634d2c0da1608048fe0) passed [four installed-package jobs](https://github.com/zoltanf/tranzl/actions/runs/50748557639) and [six native jobs](https://github.com/zoltanf/tranzl/actions/runs/50748557572). The installed jobs built RC4 from source without publishing it. The RC3 baseline came from the original release workflow. The new directory-mode assertion also rejected the original x64 Debian and Arch archives on local inspection.
+
+| Environment | Evidence | Still open |
+| --- | --- | --- |
+| [Arch x64 container](https://github.com/zoltanf/tranzl/actions/runs/50748557639/job/156599913566) | Clean pacman install, non-root executable access, shared libraries, icon, desktop entry, command link, removal, replacement of RC3, and stable version ordering passed. Pacman reported a downgrade for the old draft as expected. | Graphical launch on Omarchy, keyring, inference and Arch ARM64 |
+| [Ubuntu 24.04 x64](https://github.com/zoltanf/tranzl/actions/runs/50748557639/job/156599913604) and [ARM64](https://github.com/zoltanf/tranzl/actions/runs/50748557639/job/156599913753) | Fresh install, desktop entry and icon, AppArmor file and syntax, sandbox helper mode, Xvfb launch, purge, upgrade, GNOME Keyring and real CPU translation passed. The workflow checks the loaded profile when the kernel reports AppArmor enabled. | Interactive desktop, Ubuntu 26.04, actual keyring locking, mounted AppImage |
+| [Windows Server 2025 x64](https://github.com/zoltanf/tranzl/actions/runs/50748557639/job/156599913170) | Per-user NSIS install of RC3 in a path with spaces, Start menu shortcut, upgrade to RC4, Windows-protected data, real CPU translation, and uninstall passed. | Windows 11 standard user, clean RC4 install and interactive installer |
+
+The Windows and Ubuntu jobs downloaded the pinned model through RC3 and used it for two translations after upgrading. On each restart the app restored a synthetic chat draft, input history and dark theme from the same isolated profile. On Ubuntu an intervening launch forced Chromium’s basic storage backend. Both sensitive stores refused writes, their encrypted bytes stayed unchanged, and the next keyring-backed launch recovered both entries. The test only checks files in the disposable profile after removal. It does not establish retention of the normal OS profile, wholly offline operation, or behavior on machines without developer tools.
+
+## Reproducing automated checks
+
+The [installed workflow](../.github/workflows/installed.yml) runs on disposable GitHub-hosted machines. It uses read-only access to the original RC3 build and checks each baseline installer against its [draft digest](../tests/installed/SHA256SUMS.txt). The baseline is pinned to run `50745325890`. Once those artifacts expire, replace the baseline run and expected digests together or restore the checksum-verified baseline in a dedicated test environment. Never silently substitute a new build for that baseline.
+
+Use the workflow's inference option or include `[installed-model]` in a triggering commit message to download the model through the baseline app and exercise a real translation after the upgrade. This uses about 4.6 GB of model downloads per Windows or Ubuntu job. The Arch job uses pacman inside an isolated container. It checks package metadata, file access, dependencies, desktop entries, icons and uninstall behavior. It has no graphical session.
+
+## Remaining desktop checks
+
+Use a fresh test account on Omarchy, Ubuntu Desktop and Windows 11. Record the OS, architecture, desktop session, app version and installer checksum with each result. Use synthetic text and files only.
+
+1. Verify the installer against the matching checksum file. Install with the platform package manager or per-user installer. Launch from the desktop application menu as a regular user. Check the icon, window association and keyboard shortcuts.
+2. On Omarchy, check the Hyprland application launcher, window focus, scaling and clipboard image paste. On Ubuntu, leave the default AppArmor policy enabled. For AppImage, test a real FUSE mount on a supported host. Never disable Chromium’s sandbox.
+3. Save a draft and an input-history entry. Change the theme, restart and verify the data. On Linux, repeat with an unavailable keyring, then unlock it and confirm the original entries return.
+4. Acquire the model and media projector once. Disconnect the network and test text translation, an image, audio, cancellation and another translation. Reconnect for the next install.
+5. Upgrade in place, reopen from the same shortcut, and confirm the theme, chats, history and downloaded model survive. Remove the app and confirm that launchers disappear and saved data remains.
