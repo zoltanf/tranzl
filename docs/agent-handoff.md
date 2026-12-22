@@ -154,6 +154,8 @@ Electron Packager produces the native app. electron-builder consumes it with `--
 
 **RC4 work.** [Installer validation](installer-validation.md) tracks package manager checks and remaining desktop tests. RC3 passed extraction because the test user owned the directory. Once installed, `/opt/Tranzl` was root-owned with mode 0700. RC4 sets mode 0755 before packaging, checks the archived directory mode and exercises real package upgrades. The installed checks use temporary profiles and keep Ubuntu’s system sandbox policy in place. The native and archive smoke jobs still use more permissive disposable runners.
 
+**After RC4.** Ubuntu 26.04 x64 and ARM64 passed the [original installer tests](https://github.com/zoltanf/tranzl/actions/runs/51173359650). Sway exposed a default keyring selection failure in the RC4 draft. Commit `928d34b` configures libsecret on Hyprland and Sway unless the user chooses a password store. [Both Arch VMs passed](https://github.com/zoltanf/tranzl/actions/runs/51174020186) with new development packages. They still carry the RC4 version. Keep them separate from the original draft and give the next candidate its own version before distribution.
+
 **Publication remains separate.** A version tag builds a draft with checksums. Keep candidates unpublished. Only a stable, reviewed tag should go through `scripts/release.sh` and the Homebrew update. Signing, real 12 GB hardware, CUDA/Vulkan, bounded audio decoding and cancellation of background model loading remain open.
 
 ## Catches and gotchas

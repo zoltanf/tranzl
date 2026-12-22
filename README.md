@@ -33,6 +33,8 @@ The following packages are for testing. GitHub drafts are visible only to mainta
 
 On Ubuntu 24.04 and newer, use the Debian package from RC4 or later. It installs an AppArmor profile for `/opt/Tranzl/tranzl`. If your system restricts unprivileged user namespaces, the AppImage may fail to start. Keep the sandbox enabled.
 
+On Hyprland and Sway, the development build selects the desktop Secret Service through libsecret unless you explicitly choose a password store. Start and unlock a compatible keyring before launching Tranzl. If the app marks chats or history as temporary, check that the keyring is available before closing the app. RC4 predates this change. With GNOME Keyring running, you can test RC4 using `tranzl --password-store=gnome-libsecret`.
+
 Embedded inference on these targets runs on the CPU (GPU builds are not shipped yet): it needs a 12 GB-class machine (reduced 4,096-token context) or 16 GB for the full context, and on Linux ARM64 glibc 2.38+ (Ubuntu 24.04 or newer; Ubuntu 22.04 ARM64 can use LM Studio or Ollama).
 
 ## Run from source
