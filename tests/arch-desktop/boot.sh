@@ -10,6 +10,7 @@ cp "$GITHUB_WORKSPACE/build/icon.png" seed/clipboard.png
 cp rc4/Tranzl-0.3.0-rc.4-linux-x64.pkg.tar.xz seed/candidate.pkg.tar.xz
 cp rc4/Tranzl-0.3.0-rc.4-linux-x86_64.AppImage seed/Tranzl.AppImage
 printf '%s\n' "$INFERENCE" > seed/inference
+printf '%s\n' "$DESKTOP" > seed/desktop
 printf 'instance-id: tranzl-arch\nlocal-hostname: tranzl-arch\n' > seed/meta-data
 cat > seed/user-data <<'EOF'
 #!/bin/bash
@@ -31,7 +32,7 @@ tail -n +1 -f serial.log &
 log_pid=$!
 trap 'kill "$log_pid" 2>/dev/null || true' EXIT
 timeout 32m qemu-system-x86_64 -machine q35,accel=kvm -cpu host -smp 3 -m 12288 \
-  -display none -serial file:serial.log -no-reboot -device virtio-rng-pci \
+  -display none -vga virtio -serial file:serial.log -no-reboot -device virtio-rng-pci \
   -drive if=pflash,format=raw,readonly=on,file=/usr/share/OVMF/OVMF_CODE_4M.fd \
   -drive if=pflash,format=raw,file=vars.fd \
   -drive if=virtio,format=qcow2,file=arch.qcow2 -cdrom seed.iso \

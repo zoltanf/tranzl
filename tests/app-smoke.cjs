@@ -60,7 +60,11 @@ test('the real app serves IPC to its page, cannot navigate away and quits cleanl
   if (model) fs.writeFileSync(path.join(profile, 'settings.json'), JSON.stringify({ backend: 'local', localModelPath: model }));
   const port = await freePort();
   // The keyring harness runs with a private D-Bus session and a disposable home.
-  const keychain = process.platform === 'linux' && upgrade && step !== 'locked' ? ['--password-store=gnome-libsecret'] : KEYCHAIN_FLAGS;
+  let keychain = KEYCHAIN_FLAGS;
+  if (process.platform === 'linux' && upgrade && step !== 'locked') {
+    keychain = process.env.TRANZL_TEST_AUTO_KEYRING === 'true' ? [] : ['--password-store=gnome-libsecret'];
+    console.log('Linux password store:', keychain[0] || 'desktop default');
+  }
   const flags = [`--remote-debugging-port=${port}`, '--remote-allow-origins=http://127.0.0.1', ...keychain];
   const [command, args] = process.env.TRANZL_EXECUTABLE ? [process.env.TRANZL_EXECUTABLE, flags] : [require('electron'), [appRoot, ...flags]];
   const child = spawn(command, args, { env: { ...process.env, TRANZL_TEST_PROFILE: profile }, stdio: ['ignore', 'ignore', 'pipe'] });

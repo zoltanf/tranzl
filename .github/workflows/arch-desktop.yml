@@ -17,6 +17,10 @@ permissions:
 
 jobs:
   wayland:
+    strategy:
+      fail-fast: false
+      matrix:
+        desktop: [sway, Hyprland]
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     steps:
@@ -42,5 +46,6 @@ jobs:
           echo '5f4797b16fa8a3eb8a0fcb1bb14ba779e5f229122a23c605715ad43a4d57f361  arch.qcow2' | sha256sum --check
       - name: Test pacman install, offline restart and mounted AppImage on Wayland
         env:
+          DESKTOP: ${{ matrix.desktop }}
           INFERENCE: ${{ inputs.inference || contains(github.event.head_commit.message, '[installed-model]') }}
         run: bash tests/arch-desktop/boot.sh
