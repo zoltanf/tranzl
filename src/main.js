@@ -1,6 +1,8 @@
 const { app, BrowserWindow, ipcMain, nativeTheme, shell, screen, safeStorage, dialog, clipboard } = require('electron');
 const path = require('path');
 const fs = require('fs');
+const { configureKeyring, createSecureStore, registerStore } = require('./secureStore');
+configureKeyring(app.commandLine);
 // Select the data directory before anything reads it (see profile.js).
 try {
   const profile = require('./profile').selectProfile(app);
@@ -16,7 +18,6 @@ ipc.handle('clipboard-image', async () => {
 });
 const { prepareContext } = require('./chatCompaction');
 const { validateMessages, openAIMessages, ollamaMessages } = require('./chatProtocol');
-const { createSecureStore, registerStore } = require('./secureStore');
 require('./chatStore')({ ipcMain: ipc, app, safeStorage, dialog, shell });
 
 const LM_STUDIO_BASE_URL = 'http://127.0.0.1:1234';

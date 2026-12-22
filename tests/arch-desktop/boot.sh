@@ -2,13 +2,15 @@
 # Hand the guest only the verified installer and test fixtures on a read-only CD.
 set -euo pipefail
 cd "${RUNNER_TEMP:?}"
-mkdir -p seed/tests/installed
+mkdir -p seed/tests/{installed,arch-desktop,fixtures}
+cp "$GITHUB_WORKSPACE/tests/arch-desktop/media.cjs" seed/tests/arch-desktop/
+cp "$GITHUB_WORKSPACE"/tests/fixtures/speech.{wav,json} seed/tests/fixtures/
 cp "$GITHUB_WORKSPACE"/tests/arch-desktop/{guest,session}.sh seed/
 cp "$GITHUB_WORKSPACE/tests/app-smoke.cjs" seed/tests/
 cp "$GITHUB_WORKSPACE/tests/installed/profile.cjs" seed/tests/installed/
 cp "$GITHUB_WORKSPACE/build/icon.png" seed/clipboard.png
-cp rc4/Tranzl-0.3.0-rc.4-linux-x64.pkg.tar.xz seed/candidate.pkg.tar.xz
-cp rc4/Tranzl-0.3.0-rc.4-linux-x86_64.AppImage seed/Tranzl.AppImage
+cp candidate/*-linux-x64.pkg.tar.xz seed/candidate.pkg.tar.xz
+cp candidate/*-linux-x86_64.AppImage seed/Tranzl.AppImage
 printf '%s\n' "$INFERENCE" > seed/inference
 printf '%s\n' "$DESKTOP" > seed/desktop
 printf 'instance-id: tranzl-arch\nlocal-hostname: tranzl-arch\n' > seed/meta-data

@@ -3,6 +3,15 @@
 const fs = require('fs');
 const path = require('path');
 
+// Electron can select basic storage on standalone Wayland compositors even
+// with an unlocked Secret Service. Choose libsecret before Electron is ready.
+function configureKeyring(commandLine, platform = process.platform, desktop = process.env.XDG_CURRENT_DESKTOP) {
+  if (platform !== 'linux' || !desktop || !commandLine) return;
+  const primary = desktop.split(':')[0].toLowerCase();
+  if (primary !== 'hyprland' && primary !== 'sway') return;
+  if (!commandLine.hasSwitch('password-store')) commandLine.appendSwitch('password-store', 'gnome-libsecret');
+}
+
 function storageStatus(safeStorage, platform = process.platform) {
   if (!safeStorage.isEncryptionAvailable()) return { persistent: false, reason: 'Local encryption is unavailable' };
   // Electron falls back to a hardcoded key on Linux without a secret service.
@@ -105,4 +114,4 @@ function registerStore({ ipcMain, shell }, prefix, store, { normalize, valid }) 
     return { ok: Boolean(file) };
   });
 }
-module.exports = { storageStatus, createSecureStore, registerStore };
+module.exports = { configureKeyring, storageStatus, createSecureStore, registerStore };

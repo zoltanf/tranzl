@@ -5,7 +5,31 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { createRequire } = require('node:module');
-const { storageStatus, createSecureStore } = require('../src/secureStore');
+const { configureKeyring, storageStatus, createSecureStore } = require('../src/secureStore');
+
+test('standalone Wayland sessions use Secret Service while explicit choices and other desktops stay unchanged', () => {
+  const switches = new Map();
+  const commandLine = {
+    hasSwitch: name => switches.has(name),
+    appendSwitch: (name, value) => switches.set(name, value),
+  };
+  for (const desktop of ['Hyprland', 'sway', 'HYPRLAND:wlroots']) {
+    switches.clear();
+    configureKeyring(commandLine, 'linux', desktop);
+    assert.deepEqual([...switches], [['password-store', 'gnome-libsecret']]);
+  }
+  for (const choice of ['basic', 'kwallet6', 'gnome-libsecret']) {
+    switches.set('password-store', choice);
+    configureKeyring(commandLine, 'linux', 'sway');
+    assert.equal(switches.get('password-store'), choice);
+  }
+  switches.clear();
+  for (const desktop of ['', 'ubuntu:GNOME', 'KDE', 'other', 'KDE:Hyprland']) {
+    configureKeyring(commandLine, 'linux', desktop);
+  }
+  for (const platform of ['darwin', 'win32']) configureKeyring(commandLine, platform, 'sway');
+  assert.equal(switches.size, 0);
+});
 
 // Synthetic stand-in for Electron safeStorage; `locked` models an unavailable keyring key.
 function fakeSafeStorage({ available = true, backend = 'gnome_libsecret' } = {}) {

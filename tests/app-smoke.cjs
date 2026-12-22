@@ -39,7 +39,7 @@ async function connect(port, child, diagnostics) {
       return {
         // A hung call (e.g. an OS keychain prompt nobody can answer) fails with its expression.
         async evaluate(expression, ms = 60000) {
-          const reply = await within(ms, expression, new Promise(resolve => { const n = ++id; pending.set(n, resolve); ws.send(JSON.stringify({ id: n, method: 'Runtime.evaluate', params: { expression, awaitPromise: true, returnByValue: true } })); }));
+          const reply = await within(ms, expression.slice(0, 120), new Promise(resolve => { const n = ++id; pending.set(n, resolve); ws.send(JSON.stringify({ id: n, method: 'Runtime.evaluate', params: { expression, awaitPromise: true, returnByValue: true } })); }));
           if (reply.result?.exceptionDetails) throw new Error(reply.result.exceptionDetails.exception?.description || reply.result.exceptionDetails.text);
           return reply.result?.result?.value;
         },
@@ -61,7 +61,7 @@ test('the real app serves IPC to its page, cannot navigate away and quits cleanl
   const port = await freePort();
   // The keyring harness runs with a private D-Bus session and a disposable home.
   let keychain = KEYCHAIN_FLAGS;
-  if (process.platform === 'linux' && upgrade && step !== 'locked') {
+  if (process.platform === 'linux' && upgrade && (step !== 'locked' || process.env.TRANZL_TEST_NO_BUS === 'true')) {
     keychain = process.env.TRANZL_TEST_AUTO_KEYRING === 'true' ? [] : ['--password-store=gnome-libsecret'];
     console.log('Linux password store:', keychain[0] || 'desktop default');
   }
@@ -104,6 +104,9 @@ test('the real app serves IPC to its page, cannot navigate away and quits cleanl
       assert.equal(await page.evaluate('location.href'), home, `navigation to ${url} must be blocked`);
     }
 
+    if (upgrade && step !== 'locked' && process.env.TRANZL_SMOKE_MEDIA === 'true') {
+      await require('./arch-desktop/media.cjs').checkMedia(page, step);
+    }
     if (model || (step === 'read' && process.env.TRANZL_UPGRADE_INFERENCE === 'true')) {
       const result = await page.evaluate(`window.tranzl.translate({ text: 'Good morning', targetLanguage: 'German', style: 'translate', effort: 'fast', requestId: 'smoke' })`, 20 * 60000);
       assert.equal(result.ok, true, result.error); assert.match(result.translation, /Guten Morgen/i);

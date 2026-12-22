@@ -12,13 +12,14 @@ if [[ $XDG_CURRENT_DESKTOP == Hyprland ]]; then
   Hyprland -c "$PWD/hyprland.lua" > desktop.log 2>&1 &
   compositor=$!
   for _ in {1..150}; do
-    instance=$(hyprctl -j instances | jq -r '.[0].instance // empty')
-    if [[ -n $instance && -S hypr/$instance/.socket.sock ]]; then break; fi
+    sockets=(hypr/*/.socket.sock)
+    if [[ -S ${sockets[0]} && -f ${sockets[0]%/*}/hyprland.lock ]]; then break; fi
     kill -0 "$compositor" 2>/dev/null || break
     sleep 0.1
   done
-  [[ -n $instance && -S hypr/$instance/.socket.sock ]] || { tail -n 100 desktop.log /var/tmp/seatd.log; exit 1; }
-  export HYPRLAND_INSTANCE_SIGNATURE="$instance"
+  [[ -S ${sockets[0]} && -f ${sockets[0]%/*}/hyprland.lock ]] || { tail -n 100 desktop.log /var/tmp/seatd.log; exit 1; }
+  HYPRLAND_INSTANCE_SIGNATURE=$(hyprctl -j instances | jq -er '.[0].instance')
+  export HYPRLAND_INSTANCE_SIGNATURE
   WAYLAND_DISPLAY=$(hyprctl -j instances | jq -er '.[0].wl_socket')
   export WAYLAND_DISPLAY
   hyprctl -j monitors | jq -e '.[] | select(.disabled == false) | {name,width,height,scale}'
@@ -108,5 +109,8 @@ else
   [[ $1 == read && $(ip -j link | jq -r '.[].ifname') == lo ]]
   ip -brief link
   TRANZL_UPGRADE_STEP=locked node --test /mnt/tests/app-smoke.cjs
+  # With no usable session bus, auto-selected libsecret must also fail closed.
+  DBUS_SESSION_BUS_ADDRESS="unix:path=$PWD/no-bus" TRANZL_TEST_NO_BUS=true \
+    TRANZL_UPGRADE_STEP=locked node --test /mnt/tests/app-smoke.cjs
 fi
-TRANZL_UPGRADE_STEP="$1" node --test /mnt/tests/app-smoke.cjs
+TRANZL_SMOKE_MEDIA="$TRANZL_UPGRADE_INFERENCE" TRANZL_UPGRADE_STEP="$1" node --test /mnt/tests/app-smoke.cjs
