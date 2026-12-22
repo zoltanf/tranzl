@@ -26,8 +26,11 @@ jobs:
           - { system: Arch, runner: ubuntu-24.04, suffix: linux-x64.pkg.tar.xz }
           - { system: Ubuntu, runner: ubuntu-24.04, suffix: linux-amd64.deb }
           - { system: Ubuntu, runner: ubuntu-24.04-arm, suffix: linux-arm64.deb }
+          # Exercise the shipped 24.04 builds on the newer release.
+          - { system: Ubuntu, runner: ubuntu-26.04, builder: ubuntu-24.04, suffix: linux-amd64.deb }
+          - { system: Ubuntu, runner: ubuntu-26.04-arm, builder: ubuntu-24.04-arm, suffix: linux-arm64.deb }
           - { system: Windows, runner: windows-2025, suffix: win-x64.exe }
-    name: ${{ matrix.system }} / ${{ matrix.suffix }}
+    name: ${{ matrix.system }} / ${{ matrix.runner }} / ${{ matrix.suffix }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 60
     env:
@@ -39,25 +42,33 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 24
-      - name: Verify baseline installer against its draft digest
+      - name: Verify original installers against their draft digests
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
           SUFFIX: ${{ matrix.suffix }}
-          BUILDER: ${{ matrix.runner }}
+          BUILDER: ${{ matrix.builder || matrix.runner }}
+          USE_DRAFT: ${{ matrix.builder != null }}
         run: |
           mkdir -p "$RUNNER_TEMP/candidates"
-          file="Tranzl-0.3.0-rc.3-$SUFFIX"
-          gh run download 50745325890 --repo "$GITHUB_REPOSITORY" -n "installers-$BUILDER" -D "$RUNNER_TEMP/baseline"
-          mv "$RUNNER_TEMP/baseline/$file" "$RUNNER_TEMP/candidates/"
-          grep -F "  $file" tests/installed/SHA256SUMS.txt | (cd "$RUNNER_TEMP/candidates" && sha256sum --check)
+          fetch_installer() {
+            local file="Tranzl-0.3.0-rc.$1-$SUFFIX"
+            gh run download "$2" --repo "$GITHUB_REPOSITORY" -n "installers-$BUILDER" -D "$RUNNER_TEMP/rc$1"
+            mv "$RUNNER_TEMP/rc$1/$file" "$RUNNER_TEMP/candidates/"
+            grep -F "  $file" tests/installed/SHA256SUMS.txt | (cd "$RUNNER_TEMP/candidates" && sha256sum --check)
+          }
+          fetch_installer 3 50745325890
+          if [[ $USE_DRAFT == true ]]; then fetch_installer 4 50749757077; fi
+      - name: Refresh Linux packages
+        if: runner.os == 'Linux'
+        run: sudo apt-get update
       - name: Build native candidate without publishing
+        if: ${{ !matrix.builder }}
         shell: bash
         env:
           SUFFIX: ${{ matrix.suffix }}
         run: |
           if [ "$RUNNER_OS" = Linux ]; then
-            sudo apt-get update
             sudo apt-get install -y --no-install-recommends libarchive-tools libfuse2t64
           fi
           npm ci
@@ -74,7 +85,10 @@ jobs:
         if: matrix.system == 'Ubuntu'
         env:
           TRANZL_RUNNER: ${{ runner.environment }}
+          TRANZL_TEST_AUTO_KEYRING: 'true'
+          XDG_CURRENT_DESKTOP: ubuntu:GNOME
         run: |
+          cat /etc/os-release
           sudo apt-get install -y --no-install-recommends xvfb xauth dbus-daemon gnome-keyring desktop-file-utils apparmor
           xvfb-run -a -s "-screen 0 1920x1080x24" dbus-run-session -- bash tests/installed/ubuntu.sh
       - name: Windows per-user install, persistence, upgrade and removal
