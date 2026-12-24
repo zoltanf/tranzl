@@ -156,6 +156,8 @@ Electron Packager produces the native app. electron-builder consumes it with `--
 
 **After RC4.** Ubuntu 26.04 x64 and ARM64 passed the [original installer tests](https://github.com/zoltanf/tranzl/actions/runs/51173359650). Sway exposed a default keyring selection failure in the RC4 draft. Commit `928d34b` configures libsecret on Hyprland and Sway unless the user chooses a password store. [Both Arch VMs passed](https://github.com/zoltanf/tranzl/actions/runs/51174020186) with new development packages. They still carry the RC4 version. Keep them separate from the original draft and give the next candidate its own version before distribution.
 
+**Windows desktop integration.** [The x64 development build](https://github.com/zoltanf/tranzl/actions/runs/51666024306) embeds the multi-size Tranzl icon and uses the installer’s AppUserModelID. [Standard-user checks](installer-validation.md#windows-desktop-development-checks) cover Windows Server 2025 x64 and Windows 11 under x64 emulation, including a restart with outbound internet blocked for the test account. Native Windows 11 x64 hardware and the interactive setup wizard remain open.
+
 **Publication remains separate.** A version tag builds a draft with checksums. Keep candidates unpublished. Only a stable, reviewed tag should go through `scripts/release.sh` and the Homebrew update. Signing, real 12 GB hardware, CUDA/Vulkan, bounded audio decoding and cancellation of background model loading remain open.
 
 ## Catches and gotchas

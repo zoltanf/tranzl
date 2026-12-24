@@ -52,6 +52,10 @@ The [first standard-user run](https://github.com/zoltanf/tranzl/actions/runs/516
 
 For upgrade testing the job installs the checksum-verified RC3 baseline, creates a separate synthetic profile, and installs the candidate over it. The original draft and development builds can share the same version string. Keep the candidate's workflow run and SHA-256 file with the test result.
 
+The [Windows 11](https://github.com/zoltanf/tranzl/actions/runs/51666024306/job/159708583037) and [Windows Server](https://github.com/zoltanf/tranzl/actions/runs/51666024306/job/159708582800) offline tests passed with the [309c59f build](https://github.com/zoltanf/tranzl/actions/runs/51666024306/job/159706625215). Enable `inference` or include `[installed-model]` in a triggering commit to repeat the test. The baseline downloads the pinned runtime and model. After upgrading, the host blocks outbound internet access for the test account and starts a fresh process. An external HTTPS check succeeds before the block and fails afterward. With loopback still available, the app restores the protected draft, input history and theme and translates “Good morning” to “Guten Morgen” on CPU. The host removes its temporary rule and account on completion.
+
+The remaining Windows checks are native Windows 11 x64 hardware, the interactive installer, SmartScreen behavior and visual taskbar grouping across real displays. The automated test verifies retention in an isolated profile outside the installation directory. It does not exercise a user's normal profile.
+
 ## Remaining desktop checks
 
 Use a fresh test account on Omarchy, Ubuntu Desktop and Windows 11. Record the OS, architecture, desktop session, app version and installer checksum with each result. Use synthetic text and files only.
