@@ -14,6 +14,7 @@ Copy-Item "$env:RUNNER_TEMP\candidates" $work -Recurse
 Copy-Item tests\app-smoke.cjs "$work\tests"
 Copy-Item tests\installed\profile.cjs "$work\tests\installed"
 Copy-Item tests\windows-desktop\session.ps1 "$work\tests\windows-desktop"
+Copy-Item tests\windows-desktop\keys.cjs "$work\tests\windows-desktop"
 Copy-Item build\icon.png $work
 Copy-Item (Get-Command node.exe).Source $work
 Set-Content "$work\inference.txt" $env:TRANZL_UPGRADE_INFERENCE
@@ -24,7 +25,9 @@ $user = New-LocalUser -Name $account -Password $password
 try {
   Add-LocalGroupMember -SID 'S-1-5-32-545' -Member $user
   $credential = [pscredential]::new("$env:COMPUTERNAME\$account", $password)
-  $job = Start-Process -FilePath "$PSHOME\pwsh.exe" -Credential $credential -LoadUserProfile -WorkingDirectory $work -ArgumentList "-NoProfile -NonInteractive -File $work\tests\windows-desktop\session.ps1" -Wait -PassThru -RedirectStandardOutput "$work\out.log" -RedirectStandardError "$work\err.log"
+  $job = Start-Process -FilePath "$PSHOME\pwsh.exe" -Credential $credential -LoadUserProfile -UseNewEnvironment `
+    -WorkingDirectory $work -ArgumentList "-STA -NoProfile -NonInteractive -File $work\tests\windows-desktop\session.ps1" `
+    -Wait -PassThru -RedirectStandardOutput "$work\out.log" -RedirectStandardError "$work\err.log"
   Get-Content "$work\out.log", "$work\err.log"
   if ($job.ExitCode -ne 0) { throw "Windows standard-user checks exited $($job.ExitCode)" }
 } finally {

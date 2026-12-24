@@ -8,16 +8,21 @@ if ($identity.Name -ne "$env:COMPUTERNAME\TranzlTest" -or $principal.IsInRole([S
 $work = (Get-Location).Path
 $homeDir = [Environment]::GetFolderPath('UserProfile')
 if (!(Split-Path $homeDir -Leaf).StartsWith('TranzlTest')) { throw 'Test profile was not loaded' }
+# Start-Process with alternate credentials can inherit runneradmin's environment.
+# Build these paths from the fresh account's loaded profile before starting apps.
 $env:USERPROFILE = $homeDir
-$env:LOCALAPPDATA = [Environment]::GetFolderPath('LocalApplicationData')
-$env:APPDATA = [Environment]::GetFolderPath('ApplicationData')
+$env:USERNAME = 'TranzlTest'
+$env:HOMEDRIVE = Split-Path $homeDir -Qualifier
+$env:HOMEPATH = Split-Path $homeDir -NoQualifier
+$env:LOCALAPPDATA = Join-Path $homeDir 'AppData\Local'
+$env:APPDATA = Join-Path $homeDir 'AppData\Roaming'
 $env:TEMP = $env:TMP = Join-Path $env:LOCALAPPDATA 'Temp'
 New-Item -ItemType Directory -Force $env:TEMP | Out-Null
 Write-Host "Running as a standard user in $homeDir"
 $dir = Join-Path $env:LOCALAPPDATA 'Tranzl Test ü\Tranzl'
 $exe = Join-Path $dir 'Tranzl.exe'
-$start = Join-Path ([Environment]::GetFolderPath('Programs')) 'Tranzl.lnk'
-$desktop = Join-Path ([Environment]::GetFolderPath('DesktopDirectory')) 'Tranzl.lnk'
+$start = Join-Path $env:APPDATA 'Microsoft\Windows\Start Menu\Programs\Tranzl.lnk'
+$desktop = Join-Path $homeDir 'Desktop\Tranzl.lnk'
 $links = @($start, $desktop)
 if ((Test-Path $dir) -or (Test-Path $start) -or (Test-Path $desktop)) { throw 'Expected a fresh desktop' }
 $candidate = Get-ChildItem "$work\candidates\*-win-x64.exe" | Where-Object Name -NotMatch '-rc\.3-'
@@ -53,6 +58,10 @@ function Uninstall-Tranzl {
 
 function Test-StartMenu {
   $env:TRANZL_TEST_PROFILE = Join-Path $env:TEMP "tranzl-link-$([guid]::NewGuid())"
+  New-Item -ItemType Directory $env:TRANZL_TEST_PROFILE | Out-Null
+  # Simulate the last window being on a disconnected monitor.
+  $settings = Join-Path $env:TRANZL_TEST_PROFILE 'settings.json'
+  Set-Content $settings '{"windowBounds":{"x":-20000,"y":0,"width":800,"height":540}}'
   Start-Process -FilePath $start
   for ($i = 0; $i -lt 120; $i++) {
     Start-Sleep -Milliseconds 250
@@ -60,7 +69,8 @@ function Test-StartMenu {
     if ($window) { break }
   }
   if (!$window -or !$window.CloseMainWindow() -or !$window.WaitForExit(30000)) { throw 'Shortcut launch or window close failed' }
-  if (!(Test-Path "$env:TRANZL_TEST_PROFILE\settings.json")) { throw 'Shortcut did not use the test profile' }
+  $bounds = (Get-Content $settings -Raw | ConvertFrom-Json).windowBounds
+  if ($bounds.x -eq -20000 -or $bounds.width -lt 720 -or $bounds.height -lt 480) { throw 'Window placement was not recovered' }
   Remove-Item Env:TRANZL_TEST_PROFILE
   Write-Host 'Opened the Start menu link and closed the installed window'
 }
@@ -88,7 +98,10 @@ try { [Windows.Forms.Clipboard]::SetImage($image) } finally { $image.Dispose() }
 $env:TRANZL_SMOKE_CLIPBOARD = 'true'
 Test-Tranzl seed
 Remove-Item Env:TRANZL_SMOKE_CLIPBOARD
+[Windows.Forms.Clipboard]::SetText('Clipboard test ü')
+$env:TRANZL_SMOKE_KEYS = 'true'
 Test-Tranzl read
+Remove-Item Env:TRANZL_SMOKE_KEYS
 Uninstall-Tranzl
 
 # The ZIP is independent of the installed path. Reopen the same protected stores.

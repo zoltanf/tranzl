@@ -17,6 +17,7 @@ permissions:
 
 jobs:
   package:
+    if: ${{ !contains(github.event.head_commit.message, '[windows-fixture]') }}
     runs-on: windows-2025
     timeout-minutes: 30
     steps:
@@ -48,6 +49,7 @@ jobs:
 
   desktop:
     needs: package
+    if: ${{ !cancelled() && (needs.package.result == 'success' || needs.package.result == 'skipped') }}
     strategy:
       fail-fast: false
       matrix:
@@ -65,9 +67,21 @@ jobs:
         with:
           node-version: 24
       - uses: actions/download-artifact@v7
+        if: needs.package.result == 'success'
         with:
           name: windows-desktop-x64
           path: ${{ runner.temp }}/candidates
+      - name: Recheck the same x64 packages while testing the desktop scripts
+        if: needs.package.result == 'skipped'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd "$RUNNER_TEMP"
+          gh run download 51663946144 --repo "$GITHUB_REPOSITORY" -n windows-desktop-x64 -D candidates
+          cd candidates
+          echo '5edeca92e7c0a028cb95f51d5a32ead3f68b5b443ab184ea38eda6f5cebe6f0a *Tranzl-0.3.0-rc.4-win-x64.exe' | sha256sum --check
+          echo '5a3d25e68b13c904b65f779e1537b64632b69998bb8a4f51dcfeabfbed4f2d74 *Tranzl-0.3.0-rc.4-win-x64.zip' | sha256sum --check
       - name: Check candidate and original upgrade baseline
         shell: bash
         env:

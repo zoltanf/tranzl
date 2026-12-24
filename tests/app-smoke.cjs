@@ -36,12 +36,22 @@ async function connect(port, child, diagnostics) {
       await within(10000, 'DevTools connection', new Promise((resolve, reject) => { ws.onopen = resolve; ws.onerror = reject; }));
       let id = 0; const pending = new Map();
       ws.onmessage = message => { const data = JSON.parse(message.data); pending.get(data.id)?.(data); pending.delete(data.id); };
+      async function send(method, params, ms = 10000) {
+        const reply = await within(ms, params.expression?.slice(0, 120) || method, new Promise(resolve => {
+          const n = ++id;
+          pending.set(n, resolve);
+          ws.send(JSON.stringify({ id: n, method, params }));
+        }));
+        if (reply.error) throw new Error(reply.error.message);
+        return reply.result;
+      }
       return {
+        send,
         // A hung call (e.g. an OS keychain prompt nobody can answer) fails with its expression.
         async evaluate(expression, ms = 60000) {
-          const reply = await within(ms, expression.slice(0, 120), new Promise(resolve => { const n = ++id; pending.set(n, resolve); ws.send(JSON.stringify({ id: n, method: 'Runtime.evaluate', params: { expression, awaitPromise: true, returnByValue: true } })); }));
-          if (reply.result?.exceptionDetails) throw new Error(reply.result.exceptionDetails.exception?.description || reply.result.exceptionDetails.text);
-          return reply.result?.result?.value;
+          const reply = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true }, ms);
+          if (reply.exceptionDetails) throw new Error(reply.exceptionDetails.exception?.description || reply.exceptionDetails.text);
+          return reply.result?.value;
         },
         close: () => ws.close(),
       };
@@ -92,6 +102,10 @@ test('the real app serves IPC to its page, cannot navigate away and quits cleanl
     else assert.equal(chats.persistent, true);
     if (process.env.TRANZL_EXPECT_EMBEDDED === 'unavailable') assert.match(setup.embeddedUnavailable || '', /needs glibc [\d.]+ or newer/);
     if (process.env.TRANZL_EXPECT_EMBEDDED === 'available') assert.equal(setup.embeddedUnavailable, null);
+
+    if (process.platform === 'win32' && step === 'read' && process.env.TRANZL_SMOKE_KEYS === 'true') {
+      await require('./windows-desktop/keys.cjs').checkShortcuts(page);
+    }
 
     const home = await page.evaluate('location.href');
     // A non-https URL, so the lock is tested without the app handing anything to the system browser
