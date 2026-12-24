@@ -4,7 +4,23 @@ const fs = require('node:fs');
 const os = require('node:os');
 const { dirname, join } = require('node:path');
 const { execFileSync } = require('node:child_process');
-const { verifyLinux } = require('../scripts/verify-installers.cjs');
+const { verifyLinux, verifyWindowsExecutable } = require('../scripts/verify-installers.cjs');
+
+test('Windows packages require the x64 executable and all Tranzl icon sizes', () => {
+  const { Data, NtExecutable, NtExecutableResource, Resource } = require('resedit');
+  const { icons } = Data.IconFile.from(fs.readFileSync(join(__dirname, '../build/icon.ico')));
+  assert.deepEqual(icons.map(item => item.data.width), [16, 24, 32, 48, 64, 128, 256]);
+  function executable(items, is32 = false) {
+    const exe = NtExecutable.createEmpty(is32, false);
+    const resources = NtExecutableResource.from(exe);
+    Resource.IconGroupEntry.replaceIconsForResource(resources.entries, 1, 1033, items.map(item => item.data));
+    resources.outputResource(exe);
+    return exe.generate();
+  }
+  verifyWindowsExecutable(executable(icons));
+  assert.throws(() => verifyWindowsExecutable(executable(icons.slice(1))), /Missing Tranzl icon at 16px/);
+  assert.throws(() => verifyWindowsExecutable(executable(icons, true)), /x64/);
+});
 
 const source = name => fs.readFileSync(join(__dirname, '../build/linux', name), 'utf8');
 function fixture(t) {

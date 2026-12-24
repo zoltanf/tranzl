@@ -6,7 +6,7 @@ const { execFileSync } = require('node:child_process');
 const root = path.resolve(__dirname, '..');
 const IGNORE = [/^\/dist(?:\/|$)/, /^\/out(?:\/|$)/, /^\/docs(?:\/|$)/, /^\/tests(?:\/|$)/, /^\/build(?:\/|$)/, /^\/scripts(?:\/|$)/];
 // Explicit per-OS adapters. Targets without one are left unsigned (Stage F).
-const ICONS = { darwin: 'build/icon.icns' };
+const ICONS = { darwin: 'build/icon.icns', win32: 'build/icon.ico' };
 const SIGNERS = {
   darwin(dir, name) {
     const app = path.join(dir, `${name}.app`);
@@ -20,6 +20,7 @@ async function pack({ name = 'Tranzl', appBundleId = 'com.tranzl.app', out = pat
   const paths = await packager({ dir: root, out, name, appBundleId, platform: process.platform, arch: process.arch,
     // --prepackaged leaves this name untouched. Match the Linux desktop entry and AppArmor path.
     executableName: process.platform === 'linux' && name === 'Tranzl' ? 'tranzl' : name,
+    win32metadata: { CompanyName: require('../package.json').author },
     asar: false, overwrite: true, ignore: IGNORE, afterCopy, ...(icon && { icon: path.join(root, icon) }) });
   const sign = SIGNERS[process.platform];
   for (const dir of paths) sign ? sign(dir, name) : console.warn(`No signing adapter for ${process.platform}; ${dir} is unsigned.`);

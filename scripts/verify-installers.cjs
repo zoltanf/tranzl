@@ -41,6 +41,23 @@ function verifyLinux(dir, format) {
   return base;
 }
 
+// Packager edits Tranzl.exe before Builder creates the NSIS and ZIP archives.
+// Check the actual resource group in both copies, including the small taskbar sizes.
+function verifyWindowsExecutable(bytes) {
+  const { Data, NtExecutable, NtExecutableResource, Resource } = require('resedit');
+  const exe = NtExecutable.from(bytes, { ignoreCert: true });
+  assert.equal(exe.newHeader.fileHeader.machine, 0x8664, 'Expected a Windows x64 executable');
+  const { entries } = NtExecutableResource.from(exe);
+  const groups = Resource.IconGroupEntry.fromEntries(entries);
+  assert.equal(groups.length, 1, 'Expected one Windows application icon group');
+  const actual = groups[0].getIconItemsFromEntries(entries);
+  const source = Data.IconFile.from(fs.readFileSync(join(__dirname, '../build/icon.ico')));
+  for (const { data } of source.icons) {
+    assert.ok(actual.some(item => item.isRaw() && Buffer.from(item.bin).equals(Buffer.from(data.bin))),
+      `Missing Tranzl icon at ${data.width}px`);
+  }
+}
+
 function verify(dist, tmp) {
   const out = join(dist, 'installers');
   const prefix = join(out, `Tranzl-${version}-`);
@@ -60,7 +77,10 @@ function verify(dist, tmp) {
     extract(prefix + 'win-x64.zip', 'zip');
     extract(prefix + 'win-x64.exe', 'nsis');
     extract(join(tmp, 'nsis/$PLUGINSDIR/app-64.7z'), 'installer');
-    for (const dir of ['zip', 'installer']) checkApp(join(tmp, dir), 'Tranzl.exe');
+    for (const dir of ['zip', 'installer']) {
+      checkApp(join(tmp, dir), 'Tranzl.exe');
+      verifyWindowsExecutable(fs.readFileSync(join(tmp, dir, 'Tranzl.exe')));
+    }
   } else if (process.platform === 'linux') {
     const arm = process.arch === 'arm64';
     const deb = prefix + (arm ? 'linux-arm64.deb' : 'linux-amd64.deb');
@@ -92,4 +112,4 @@ if (require.main === module) {
   try { verify(resolve(process.argv[2] || 'dist'), tmp); }
   finally { fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 3 }); }
 }
-module.exports = { verifyLinux };
+module.exports = { verifyLinux, verifyWindowsExecutable };

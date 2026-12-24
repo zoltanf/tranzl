@@ -3,6 +3,8 @@ const path = require('path');
 const fs = require('fs');
 const { configureKeyring, createSecureStore, registerStore } = require('./secureStore');
 configureKeyring(app.commandLine);
+// Match the AppUserModelID that NSIS writes to the Start menu and desktop links.
+if (app.isPackaged && process.platform === 'win32') app.setAppUserModelId('com.tranzl.app');
 // Select the data directory before anything reads it (see profile.js).
 try {
   const profile = require('./profile').selectProfile(app);

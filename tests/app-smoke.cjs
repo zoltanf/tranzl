@@ -80,10 +80,10 @@ test('the real app serves IPC to its page, cannot navigate away and quits cleanl
     assert.equal(typeof setup.modelLabel, 'string', 'IPC from the app page works');
     if (step === 'seed' && process.env.TRANZL_SMOKE_CLIPBOARD === 'true') {
       const image = await page.evaluate('window.tranzl.clipboardImage()');
-      assert.ok(image.file, image.error || 'Expected the test image on the Wayland clipboard');
+      assert.ok(image.file, image.error || 'Expected the test image on the desktop clipboard');
       const { mime, width, height } = image.file;
       assert.deepEqual([mime, width, height], ['image/png', 512, 512]);
-      console.log('Read the Wayland clipboard image through the installed app');
+      console.log('Read the desktop clipboard image through the installed app');
     }
     const chats = await page.evaluate('window.tranzl.chatLoad()');
     // With the basic store Electron reports encryption unavailable or basic_text; either way nothing may persist.

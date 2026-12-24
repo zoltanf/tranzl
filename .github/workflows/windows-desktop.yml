@@ -1,0 +1,85 @@
+name: Windows desktop candidate
+
+on:
+  workflow_dispatch:
+    inputs:
+      inference:
+        description: Download the model and translate after upgrading on native x64
+        type: boolean
+        default: false
+  push:
+    branches: [codex/unified-inference-evaluation]
+    paths: ['.github/workflows/windows-desktop.yml', 'tests/windows-desktop/**', 'build/icon.ico']
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  package:
+    runs-on: windows-2025
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - name: Build and verify Windows x64 downloads
+        shell: bash
+        run: |
+          npm ci
+          node -e "require('electron')"
+          npm run pack
+          npm run installers
+          npm run verify:installers
+          cd dist/installers
+          sha256sum -- *.exe *.zip | tee SHA256SUMS.txt
+      - uses: actions/upload-artifact@v7
+        with:
+          name: windows-desktop-x64
+          retention-days: 7
+          path: |
+            dist/installers/*.exe
+            dist/installers/*.zip
+            dist/installers/SHA256SUMS.txt
+
+  desktop:
+    needs: package
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { runner: windows-2025, target: 'Server 2025 native x64' }
+          - { runner: windows-11-arm, target: 'Windows 11 x64 emulation' }
+    name: ${{ matrix.target }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - uses: actions/download-artifact@v7
+        with:
+          name: windows-desktop-x64
+          path: ${{ runner.temp }}/candidates
+      - name: Check candidate and original upgrade baseline
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          (cd "$RUNNER_TEMP/candidates" && sha256sum --check SHA256SUMS.txt)
+          file=Tranzl-0.3.0-rc.3-win-x64.exe
+          gh run download 50745325890 --repo "$GITHUB_REPOSITORY" -n installers-windows-2025 -D "$RUNNER_TEMP/baseline"
+          mv "$RUNNER_TEMP/baseline/$file" "$RUNNER_TEMP/candidates/"
+          grep -F "  $file" tests/installed/SHA256SUMS.txt | (cd "$RUNNER_TEMP/candidates" && sha256sum --check)
+      - name: Exercise the x64 installer and ZIP as a standard user
+        env:
+          TRANZL_RUNNER: ${{ runner.environment }}
+          TRANZL_UPGRADE_INFERENCE: ${{ runner.arch == 'X64' && (inputs.inference || contains(github.event.head_commit.message, '[installed-model]')) }}
+        run: ./tests/windows-desktop/host.ps1

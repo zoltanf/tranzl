@@ -51,7 +51,7 @@ appImage:
   executableArgs: []
   license: LICENSE
 win:
-  icon: build/icon.png
+  icon: build/icon.ico
   signAndEditExecutable: false
 nsis:
   oneClick: false
