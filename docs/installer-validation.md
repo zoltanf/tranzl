@@ -44,6 +44,14 @@ A regular user launches the desktop entry without Electron arguments. A separate
 
 Enable `inference` or include `[installed-model]` in a triggering commit to acquire the model and media projector through the first session. This uses about 5.2 GB per VM. After restarting offline, the test asks the app to identify a different image, transcribe the public-domain speech fixture, stop an active generation and translate “Good morning” to German.
 
+### Windows desktop development checks
+
+The [Windows workflow](../.github/workflows/windows-desktop.yml) builds x64 binaries on Windows Server 2025. It checks the executable architecture and each of the seven Tranzl icon sizes in both the NSIS installer and the ZIP. Both test hosts receive those same checksum-verified files. GitHub's Windows 11 runner uses ARM64 hardware and Windows x64 emulation. The project still distributes only x64 Windows builds.
+
+The [first standard-user run](https://github.com/zoltanf/tranzl/actions/runs/51664755252) passed on Windows 11 Enterprise build 26200 and Windows Server 2025 build 26100. Each job creates a disposable local account outside the Administrators group. The tests use silent per-user installation to a path containing spaces and `ü`. They check the Start menu and desktop link targets and AppUserModelIDs, launch the Start menu shortcut, and recover a window saved on a disconnected display. A synthetic image checks the Windows clipboard API. Renderer key events exercise Ctrl+V with Unicode text and Ctrl+Enter with empty input. The ZIP reads the same isolated encrypted data after uninstall.
+
+For upgrade testing the job installs the checksum-verified RC3 baseline, creates a separate synthetic profile, and installs the candidate over it. The original draft and development builds can share the same version string. Keep the candidate's workflow run and SHA-256 file with the test result.
+
 ## Remaining desktop checks
 
 Use a fresh test account on Omarchy, Ubuntu Desktop and Windows 11. Record the OS, architecture, desktop session, app version and installer checksum with each result. Use synthetic text and files only.

@@ -31,6 +31,8 @@ The following packages are for testing. GitHub drafts are visible only to mainta
 | Arch Linux / Omarchy | `linux-x64.pkg.tar.*` / `linux-aarch64.pkg.tar.*` | `sudo pacman -U ./Tranzl-<version>-linux-<arch>.pkg.tar.*` |
 | Linux AppImage | `linux-x86_64.AppImage` / `linux-arm64.AppImage` | Mark executable and run. Requires FUSE 2 and a system that allows Chromium to create its sandbox. |
 
+On Windows 11 x64, choose the installer for a Start menu entry and desktop shortcut. For the ZIP, extract the entire folder before launching `Tranzl.exe`. Both use the same Windows account's data under `%APPDATA%\tranzl`. Keep using the same account to read encrypted chats and history. The ZIP keeps user data outside the extracted folder.
+
 On Ubuntu 24.04 and newer, use the Debian package from RC4 or later. It installs an AppArmor profile for `/opt/Tranzl/tranzl`. If your system restricts unprivileged user namespaces, the AppImage may fail to start. Keep the sandbox enabled.
 
 On Hyprland and Sway, the development build selects the desktop Secret Service through libsecret unless you explicitly choose a password store. Start and unlock a compatible keyring before launching Tranzl. If the app marks chats or history as temporary, check that the keyring is available before closing the app. RC4 predates this change. With GNOME Keyring running, you can test RC4 using `tranzl --password-store=gnome-libsecret`.

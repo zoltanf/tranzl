@@ -45,6 +45,9 @@ function Install-Tranzl($setup) {
   }
   $info = (Get-Item $exe).VersionInfo
   if ($info.ProductName -ne 'Tranzl' -or $info.ProductVersion -ne $metadata.version) { throw 'Wrong product metadata' }
+  if ($setup.Name -eq $candidate.Name -and ($info.CompanyName -ne $metadata.author -or $info.LegalCopyright -ne $metadata.license)) {
+    throw 'Windows file properties do not match the application package'
+  }
   Write-Host "Verified $($metadata.version) and both shell shortcuts"
 }
 
@@ -78,22 +81,18 @@ function Test-StartMenu {
   Write-Host 'Opened the Start menu link and closed the installed window'
 }
 
-function New-TestProfile {
-  $env:TRANZL_UPGRADE_ROOT = Join-Path $env:TEMP "tranzl-upgrade-$([guid]::NewGuid().ToString('N'))"
-  New-Item -ItemType Directory $env:TRANZL_UPGRADE_ROOT | Out-Null
-}
-
 function Test-Tranzl([string]$step) {
-  Write-Host "Checking $step with $env:TRANZL_EXECUTABLE"
+  Write-Host "Checking $step ($Phase)"
   $env:TRANZL_UPGRADE_STEP = $step
   & "$work\node.exe" --test tests/app-smoke.cjs
   if ($LASTEXITCODE -ne 0) { throw "Smoke test failed ($step)" }
 }
 
 $env:TRANZL_EXECUTABLE = $exe
-$env:TRANZL_UPGRADE_INFERENCE = (Get-Content "$work\inference.txt" -Raw).Trim()
-$upgradeRoot = Join-Path $env:TEMP ("tranzl-upgrade-" + (Split-Path $work -Leaf).Substring(7))
+$inference = (Get-Content "$work\inference.txt" -Raw).Trim()
+$upgradeRoot = Join-Path $env:TEMP ((Split-Path $work -Leaf) -replace '^Tranzl-', 'tranzl-upgrade-')
 if ($Phase -eq 'restart') {
+  $env:TRANZL_UPGRADE_INFERENCE = $inference
   $env:TRANZL_UPGRADE_ROOT = $upgradeRoot
   if ($env:TRANZL_UPGRADE_INFERENCE -eq 'true') {
     # A fresh process prevents HTTP connection reuse across the firewall change.
@@ -112,7 +111,8 @@ if ($Phase -eq 'restart') {
 # Clean install, real shortcut, clipboard and persistence across restarts.
 if ((Test-Path $dir) -or (Test-Path $start) -or (Test-Path $desktop)) { throw 'Expected a fresh desktop' }
 $env:TRANZL_UPGRADE_INFERENCE = 'false'
-New-TestProfile
+$env:TRANZL_UPGRADE_ROOT = Join-Path $env:TEMP "tranzl-upgrade-$([guid]::NewGuid().ToString('N'))"
+New-Item -ItemType Directory $env:TRANZL_UPGRADE_ROOT | Out-Null
 Install-Tranzl $candidate
 Test-StartMenu
 Add-Type -AssemblyName System.Windows.Forms
@@ -135,7 +135,7 @@ Test-Tranzl read
 
 # Upgrade the original RC3 binary in place under a separate synthetic profile.
 $env:TRANZL_EXECUTABLE = $exe
-$env:TRANZL_UPGRADE_INFERENCE = (Get-Content "$work\inference.txt" -Raw).Trim()
+$env:TRANZL_UPGRADE_INFERENCE = $inference
 $env:TRANZL_UPGRADE_ROOT = $upgradeRoot
 New-Item -ItemType Directory $upgradeRoot | Out-Null
 Install-Tranzl $baseline

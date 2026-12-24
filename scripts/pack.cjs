@@ -3,6 +3,7 @@
 const { packager } = require('@electron/packager');
 const path = require('node:path');
 const { execFileSync } = require('node:child_process');
+const { author, license } = require('../package.json');
 const root = path.resolve(__dirname, '..');
 const IGNORE = [/^\/dist(?:\/|$)/, /^\/out(?:\/|$)/, /^\/docs(?:\/|$)/, /^\/tests(?:\/|$)/, /^\/build(?:\/|$)/, /^\/scripts(?:\/|$)/];
 // Explicit per-OS adapters. Targets without one are left unsigned (Stage F).
@@ -20,7 +21,7 @@ async function pack({ name = 'Tranzl', appBundleId = 'com.tranzl.app', out = pat
   const paths = await packager({ dir: root, out, name, appBundleId, platform: process.platform, arch: process.arch,
     // --prepackaged leaves this name untouched. Match the Linux desktop entry and AppArmor path.
     executableName: process.platform === 'linux' && name === 'Tranzl' ? 'tranzl' : name,
-    win32metadata: { CompanyName: require('../package.json').author },
+    ...(process.platform === 'win32' && { appCopyright: license, win32metadata: { CompanyName: author } }),
     asar: false, overwrite: true, ignore: IGNORE, afterCopy, ...(icon && { icon: path.join(root, icon) }) });
   const sign = SIGNERS[process.platform];
   for (const dir of paths) sign ? sign(dir, name) : console.warn(`No signing adapter for ${process.platform}; ${dir} is unsigned.`);
