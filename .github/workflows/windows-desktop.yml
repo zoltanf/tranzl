@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       inference:
-        description: Download the model and translate after upgrading on native x64
+        description: Download the model and translate offline after upgrading
         type: boolean
         default: false
   push:
@@ -95,5 +95,5 @@ jobs:
       - name: Exercise the x64 installer and ZIP as a standard user
         env:
           TRANZL_RUNNER: ${{ runner.environment }}
-          TRANZL_UPGRADE_INFERENCE: ${{ runner.arch == 'X64' && (inputs.inference || contains(github.event.head_commit.message, '[installed-model]')) }}
+          TRANZL_UPGRADE_INFERENCE: ${{ inputs.inference || contains(github.event.head_commit.message, '[installed-model]') }}
         run: ./tests/windows-desktop/host.ps1

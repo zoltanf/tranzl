@@ -21,16 +21,28 @@ Set-Content "$work\inference.txt" $env:TRANZL_UPGRADE_INFERENCE
 
 # Use a unique disposable credential in memory. Never pass it on the command line.
 $password = ConvertTo-SecureString ("aA1!" + [Convert]::ToHexString([Security.Cryptography.RandomNumberGenerator]::GetBytes(24))) -AsPlainText -Force
+function Invoke-DesktopTest([string]$phase) {
+  $job = Start-Process -FilePath "$PSHOME\pwsh.exe" -Credential $credential -LoadUserProfile -UseNewEnvironment `
+    -WorkingDirectory $work -ArgumentList "-STA -NoProfile -NonInteractive -File $work\tests\windows-desktop\session.ps1 $phase" `
+    -Wait -PassThru -RedirectStandardOutput "$work\$phase.out" -RedirectStandardError "$work\$phase.err"
+  Get-Content "$work\$phase.out", "$work\$phase.err"
+  if ($job.ExitCode -ne 0) { throw "Windows standard-user checks exited $($job.ExitCode)" }
+}
+
+$rule = $null
 $user = New-LocalUser -Name $account -Password $password
 try {
   Add-LocalGroupMember -SID 'S-1-5-32-545' -Member $user
   $credential = [pscredential]::new("$env:COMPUTERNAME\$account", $password)
-  $job = Start-Process -FilePath "$PSHOME\pwsh.exe" -Credential $credential -LoadUserProfile -UseNewEnvironment `
-    -WorkingDirectory $work -ArgumentList "-STA -NoProfile -NonInteractive -File $work\tests\windows-desktop\session.ps1" `
-    -Wait -PassThru -RedirectStandardOutput "$work\out.log" -RedirectStandardError "$work\err.log"
-  Get-Content "$work\out.log", "$work\err.log"
-  if ($job.ExitCode -ne 0) { throw "Windows standard-user checks exited $($job.ExitCode)" }
+  Invoke-DesktopTest 'prepare'
+  if ($env:TRANZL_UPGRADE_INFERENCE -eq 'true') {
+    # Limit the block to the newly created test SID. Leave loopback available.
+    $rule = New-NetFirewallRule -DisplayName 'Tranzl offline test' -Direction Outbound -Action Block `
+      -LocalUser "D:(A;;CC;;;$($user.SID.Value))" -RemoteAddress Internet -Profile Any
+  }
+  Invoke-DesktopTest 'restart'
 } finally {
+  if ($rule) { Remove-NetFirewallRule -Name $rule.Name }
   Remove-LocalUser -SID $user.SID
   $password.Dispose()
 }

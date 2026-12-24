@@ -1,4 +1,5 @@
 # Invoked by host.ps1 inside the disposable non-administrator account.
+param([ValidateSet('prepare', 'restart')][string]$Phase)
 $ErrorActionPreference = 'Stop'
 $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
 $principal = [Security.Principal.WindowsPrincipal]::new($identity)
@@ -24,13 +25,14 @@ $exe = Join-Path $dir 'Tranzl.exe'
 $start = Join-Path $env:APPDATA 'Microsoft\Windows\Start Menu\Programs\Tranzl.lnk'
 $desktop = Join-Path $homeDir 'Desktop\Tranzl.lnk'
 $links = @($start, $desktop)
-if ((Test-Path $dir) -or (Test-Path $start) -or (Test-Path $desktop)) { throw 'Expected a fresh desktop' }
 $candidate = Get-ChildItem "$work\candidates\*-win-x64.exe" | Where-Object Name -NotMatch '-rc\.3-'
 $baseline = Get-Item "$work\candidates\Tranzl-0.3.0-rc.3-win-x64.exe"
 if (@($candidate).Count -ne 1) { throw 'Expected one candidate' }
 
 function Install-Tranzl($setup) {
-  $job = Start-Process -FilePath $setup.FullName -ArgumentList "/S /currentuser /D=$dir" -PassThru -Wait
+  Write-Host "Installing $($setup.Name)"
+  $job = Start-Process -FilePath $setup.FullName -ArgumentList "/S /currentuser /D=$dir" -PassThru
+  if (!$job.WaitForExit(120000)) { throw "Installer timed out at $($job.MainWindowTitle)" }
   if ($job.ExitCode -ne 0) { throw "Installer exit $($job.ExitCode)" }
   $metadata = Get-Content "$dir\resources\app\package.json" -Raw | ConvertFrom-Json
   if ($setup.Name -ne "Tranzl-$($metadata.version)-win-x64.exe") { throw 'Installed version mismatch' }
@@ -57,6 +59,7 @@ function Uninstall-Tranzl {
 }
 
 function Test-StartMenu {
+  Write-Host 'Opening the Start menu shortcut'
   $env:TRANZL_TEST_PROFILE = Join-Path $env:TEMP "tranzl-link-$([guid]::NewGuid())"
   New-Item -ItemType Directory $env:TRANZL_TEST_PROFILE | Out-Null
   # Simulate the last window being on a disconnected monitor.
@@ -81,13 +84,33 @@ function New-TestProfile {
 }
 
 function Test-Tranzl([string]$step) {
+  Write-Host "Checking $step with $env:TRANZL_EXECUTABLE"
   $env:TRANZL_UPGRADE_STEP = $step
   & "$work\node.exe" --test tests/app-smoke.cjs
   if ($LASTEXITCODE -ne 0) { throw "Smoke test failed ($step)" }
 }
 
-# Clean install, real shortcut, clipboard and persistence across restarts.
 $env:TRANZL_EXECUTABLE = $exe
+$env:TRANZL_UPGRADE_INFERENCE = (Get-Content "$work\inference.txt" -Raw).Trim()
+$upgradeRoot = Join-Path $env:TEMP ("tranzl-upgrade-" + (Split-Path $work -Leaf).Substring(7))
+if ($Phase -eq 'restart') {
+  $env:TRANZL_UPGRADE_ROOT = $upgradeRoot
+  if ($env:TRANZL_UPGRADE_INFERENCE -eq 'true') {
+    # A fresh process prevents HTTP connection reuse across the firewall change.
+    $blocked = $false
+    try { Invoke-WebRequest https://github.com -Method Head -NoProxy -TimeoutSec 15 | Out-Null }
+    catch [System.Net.Http.HttpRequestException] { $blocked = $true }
+    if (!$blocked) { throw 'The test user can still reach the internet' }
+    Write-Host 'Confirmed the external HTTPS check failed after blocking outbound internet access'
+  }
+  Test-StartMenu
+  Test-Tranzl read
+  Uninstall-Tranzl
+  exit 0
+}
+
+# Clean install, real shortcut, clipboard and persistence across restarts.
+if ((Test-Path $dir) -or (Test-Path $start) -or (Test-Path $desktop)) { throw 'Expected a fresh desktop' }
 $env:TRANZL_UPGRADE_INFERENCE = 'false'
 New-TestProfile
 Install-Tranzl $candidate
@@ -113,10 +136,12 @@ Test-Tranzl read
 # Upgrade the original RC3 binary in place under a separate synthetic profile.
 $env:TRANZL_EXECUTABLE = $exe
 $env:TRANZL_UPGRADE_INFERENCE = (Get-Content "$work\inference.txt" -Raw).Trim()
-New-TestProfile
+$env:TRANZL_UPGRADE_ROOT = $upgradeRoot
+New-Item -ItemType Directory $upgradeRoot | Out-Null
 Install-Tranzl $baseline
 Test-Tranzl seed
 Install-Tranzl $candidate
-Test-StartMenu
-Test-Tranzl read
-Uninstall-Tranzl
+if ($env:TRANZL_UPGRADE_INFERENCE -eq 'true') {
+  Invoke-WebRequest https://github.com -Method Head -NoProxy -TimeoutSec 15 | Out-Null
+  Write-Host 'Confirmed external HTTPS before the offline restart'
+}
